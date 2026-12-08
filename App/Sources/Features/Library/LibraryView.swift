@@ -35,12 +35,24 @@ public struct LibraryView: View {
                 Table(store.trackRows, selection: $selectedTrackId, sortOrder: $sortOrder) {
                     TableColumn("标题", value: \.title) { row in
                         let isPlaying = coordinator.playback.currentTrack?.id == row.id
-                        HStack(spacing: 8) {
-                            ArtworkThumbnailView(
-                                artworkHash: row.artworkHash,
-                                artworkCache: store.artworkCache,
-                                size: 28
-                            )
+                        HStack(spacing: 10) {
+                            ZStack {
+                                ArtworkThumbnailView(
+                                    artworkHash: row.artworkHash,
+                                    artworkCache: store.artworkCache,
+                                    size: 30,
+                                    cornerRadius: 6
+                                )
+                                if isPlaying {
+                                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                        .fill(Color.black.opacity(0.45))
+                                    Image(systemName: "speaker.wave.2.fill")
+                                        .font(.caption2)
+                                        .foregroundStyle(.white)
+                                }
+                            }
+                            .frame(width: 30, height: 30)
+
                             Text(row.title)
                                 .fontWeight(isPlaying ? .semibold : .regular)
                                 .foregroundStyle(isPlaying ? Color.accentColor : .primary)
@@ -64,11 +76,9 @@ public struct LibraryView: View {
                     .width(min: 120, ideal: 200)
 
                     TableColumn("格式") { row in
-                        Text(row.fileExtension.uppercased())
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+                        FormatBadge(row.fileExtension)
                     }
-                    .width(56)
+                    .width(64)
 
                     TableColumn("时长", value: \.duration) { row in
                         Text(row.formattedDuration)
@@ -123,10 +133,10 @@ public struct LibraryView: View {
 
     private var searchBar: some View {
         HStack(spacing: 10) {
-            HStack(spacing: 6) {
+            HStack(spacing: 7) {
                 Image(systemName: "magnifyingglass")
                     .foregroundStyle(.secondary)
-                TextField("搜索歌名、艺术家或专辑（支持繁简中文）…", text: Binding(
+                TextField("搜索歌名、艺术家或专辑（支持繁简中文、拼音）…", text: Binding(
                     get: { store.searchQuery },
                     set: { store.updateSearchQuery($0) }
                 ))
@@ -145,7 +155,11 @@ public struct LibraryView: View {
             .padding(.horizontal, 10)
             .padding(.vertical, 6)
             .background(Color(nsColor: .controlBackgroundColor))
-            .clipShape(RoundedRectangle(cornerRadius: 8))
+            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5)
+            )
 
             Text("\(store.trackRows.count) 首")
                 .font(.caption)
@@ -157,10 +171,24 @@ public struct LibraryView: View {
             } label: {
                 Label("播放全部", systemImage: "play.fill")
             }
+            .buttonStyle(.borderedProminent)
+            .controlSize(.regular)
+            .disabled(store.trackRows.isEmpty)
+
+            Button {
+                if coordinator.queue.playMode != .shuffle {
+                    coordinator.queue.setPlayMode(.shuffle)
+                }
+                let startIndex = store.trackRows.isEmpty ? 0 : Int.random(in: 0..<store.trackRows.count)
+                coordinator.playAll(store.trackRows, startingAt: startIndex)
+            } label: {
+                Label("随机", systemImage: "shuffle")
+            }
             .disabled(store.trackRows.isEmpty)
         }
-        .padding(.horizontal, 14)
+        .padding(.horizontal, 16)
         .padding(.vertical, 10)
+        .background(.bar)
     }
 
     private func mapSortOrder(_ comparators: [KeyPathComparator<TrackRow>]) -> TrackSortOrder {

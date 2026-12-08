@@ -5,6 +5,7 @@ public struct FoldersView: View {
     @Bindable var store: LibraryStore
     @Bindable var coordinator: PlayerCoordinator
     @State private var selectedNode: FolderNode?
+    @State private var inspectingTrack: TrackRow?
 
     public init(store: LibraryStore, coordinator: PlayerCoordinator) {
         self.store = store
@@ -25,11 +26,12 @@ public struct FoldersView: View {
                         Label(node.name, systemImage: "folder.fill")
                             .tag(node)
                     }
-                    .frame(minWidth: 220, idealWidth: 260, maxWidth: 340)
+                    .frame(minWidth: 220, idealWidth: 260, maxWidth: 340, maxHeight: .infinity)
 
                     folderDetail
-                        .frame(minWidth: 360)
+                        .frame(minWidth: 360, maxWidth: .infinity, maxHeight: .infinity)
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
         .navigationTitle("文件夹")
@@ -37,6 +39,9 @@ public struct FoldersView: View {
             if selectedNode == nil {
                 selectedNode = store.folderNodes.first
             }
+        }
+        .sheet(item: $inspectingTrack) { track in
+            TrackDetailSheet(track: track, store: store)
         }
     }
 
@@ -61,9 +66,11 @@ public struct FoldersView: View {
                     } label: {
                         Label("播放当前目录", systemImage: "play.fill")
                     }
+                    .buttonStyle(.borderedProminent)
                     .disabled(node.tracks.isEmpty)
                 }
                 .padding(14)
+                .background(.bar)
 
                 Divider()
 
@@ -74,42 +81,28 @@ public struct FoldersView: View {
                         description: Text("请展开左侧子目录查看歌曲。")
                     )
                 } else {
-                    List {
-                        ForEach(Array(node.tracks.enumerated()), id: \.element.id) { index, row in
-                            let isPlaying = coordinator.playback.currentTrack?.id == row.id
-                            HStack {
-                                ArtworkThumbnailView(
-                                    artworkHash: row.artworkHash,
+                    ScrollView {
+                        LazyVStack(spacing: 2) {
+                            ForEach(Array(node.tracks.enumerated()), id: \.element.id) { index, row in
+                                TrackListRow(
+                                    track: row,
+                                    isPlaying: coordinator.playback.currentTrack?.id == row.id,
                                     artworkCache: store.artworkCache,
-                                    size: 28
+                                    playlists: store.playlists,
+                                    onPlay: { coordinator.playAll(node.tracks, startingAt: index) },
+                                    onEnqueue: { coordinator.enqueue(row) },
+                                    onAddToPlaylist: { store.addTrack(row.id, toPlaylist: $0) },
+                                    onInspect: { inspectingTrack = row }
                                 )
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(row.title)
-                                        .fontWeight(isPlaying ? .semibold : .regular)
-                                        .foregroundStyle(isPlaying ? Color.accentColor : .primary)
-                                        .lineLimit(1)
-                                    Text(row.artist.isEmpty ? "未知艺术家" : row.artist)
-                                        .font(.caption2)
-                                        .foregroundStyle(.secondary)
-                                        .lineLimit(1)
-                                }
-                                Spacer()
-                                Text(row.formattedDuration)
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                                    .monospacedDigit()
-                            }
-                            .contentShape(Rectangle())
-                            .onTapGesture(count: 2) {
-                                coordinator.playAll(node.tracks, startingAt: index)
                             }
                         }
+                        .padding(10)
                     }
-                    .listStyle(.inset)
                 }
             }
         } else {
             ContentUnavailableView("选择一个文件夹", systemImage: "folder")
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
 }

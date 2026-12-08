@@ -33,6 +33,7 @@ public struct AppShellView: View {
     @State private var selectedItem: SidebarItem? = .allTracks
     @State private var store: LibraryStore
     @State private var coordinator: PlayerCoordinator
+    @State private var showImmersivePlayer = false
 
     public init(store: LibraryStore, coordinator: PlayerCoordinator = PlayerCoordinator()) {
         _store = State(initialValue: store)
@@ -40,26 +41,61 @@ public struct AppShellView: View {
     }
 
     public var body: some View {
-        VStack(spacing: 0) {
-            NavigationSplitView {
-                List(SidebarItem.allCases, selection: $selectedItem) { item in
-                    NavigationLink(value: item) {
-                        HStack {
-                            Label(item.rawValue, systemImage: item.systemImage)
-                            Spacer()
-                            if item == .allTracks && store.trackCount > 0 {
-                                Text("\(store.trackCount)")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            } else if item == .issues && store.issueCount > 0 {
-                                Text("\(store.issueCount)")
-                                    .font(.caption)
-                                    .foregroundStyle(.orange)
-                            }
+        ZStack {
+            VStack(spacing: 0) {
+                NavigationSplitView {
+                VStack(spacing: 0) {
+                    List(selection: $selectedItem) {
+                        Section("音乐库") {
+                            sidebarRow(.allTracks)
+                            sidebarRow(.albums)
+                            sidebarRow(.artists)
+                            sidebarRow(.folders)
+                        }
+
+                        Section("精选与记录") {
+                            sidebarRow(.playlists)
+                            sidebarRow(.recent)
+                            sidebarRow(.cue)
+                        }
+
+                        Section("管理") {
+                            sidebarRow(.issues)
+                            sidebarRow(.settings)
                         }
                     }
+                    .listStyle(.sidebar)
+
+                    if store.isScanning, let progress = store.scanProgress {
+                        VStack(alignment: .leading, spacing: 6) {
+                            HStack(spacing: 6) {
+                                ProgressView()
+                                    .controlSize(.mini)
+                                Text("正在扫描曲库…")
+                                    .font(.caption2)
+                                    .fontWeight(.medium)
+                                Spacer()
+                                if progress.discoveredCount > 0 {
+                                    Text("\(progress.processedCount)/\(progress.discoveredCount)")
+                                        .font(.caption2)
+                                        .foregroundStyle(.secondary)
+                                        .monospacedDigit()
+                                }
+                            }
+                            if progress.discoveredCount > 0 {
+                                ProgressView(
+                                    value: Double(progress.processedCount),
+                                    total: Double(max(progress.discoveredCount, 1))
+                                )
+                                .controlSize(.mini)
+                            }
+                        }
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 10)
+                        .background(Color.primary.opacity(0.04))
+                    }
                 }
-                .listStyle(.sidebar)
+                .navigationSplitViewColumnWidth(min: 190, ideal: 215, max: 260)
                 .navigationTitle("lhqs-music")
             } detail: {
                 switch selectedItem ?? .allTracks {
@@ -83,11 +119,75 @@ public struct AppShellView: View {
                     SettingsView(store: store, coordinator: coordinator)
                 }
             }
+            .navigationSplitViewStyle(.balanced)
 
             Divider()
 
-            PlayerBarView(coordinator: coordinator, artworkCache: store.artworkCache)
+            PlayerBarView(
+                coordinator: coordinator,
+                artworkCache: store.artworkCache,
+                onOpenImmersive: {
+                    withAnimation(.spring(response: 0.38, dampingFraction: 0.88)) {
+                        showImmersivePlayer = true
+                    }
+                }
+            )
         }
-        .frame(minWidth: 960, minHeight: 640)
+
+        if showImmersivePlayer {
+            ImmersiveNowPlayingView(
+                coordinator: coordinator,
+                artworkCache: store.artworkCache,
+                onClose: {
+                    withAnimation(.spring(response: 0.35, dampingFraction: 0.9)) {
+                        showImmersivePlayer = false
+                    }
+                }
+            )
+            .transition(.move(edge: .bottom).combined(with: .opacity))
+            .zIndex(10)
+        }
+        }
+        .frame(minWidth: 980, minHeight: 660)
+        .modifier(ImmersiveToolbarModifier(isHidden: showImmersivePlayer))
+    }
+
+    private struct ImmersiveToolbarModifier: ViewModifier {
+        let isHidden: Bool
+
+        func body(content: Content) -> some View {
+            if #available(macOS 15.0, *) {
+                content.toolbar(isHidden ? .hidden : .visible, for: .windowToolbar)
+            } else {
+                content
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func sidebarRow(_ item: SidebarItem) -> some View {
+        NavigationLink(value: item) {
+            HStack {
+                Label(item.rawValue, systemImage: item.systemImage)
+                Spacer()
+                if item == .allTracks && store.trackCount > 0 {
+                    Text("\(store.trackCount)")
+                        .font(.caption2)
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 1)
+                        .background(Capsule().fill(Color.secondary.opacity(0.12)))
+                } else if item == .issues && store.issueCount > 0 {
+                    Text("\(store.issueCount)")
+                        .font(.caption2)
+                        .monospacedDigit()
+                        .foregroundStyle(.orange)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 1)
+                        .background(Capsule().fill(Color.orange.opacity(0.14)))
+                }
+            }
+        }
     }
 }

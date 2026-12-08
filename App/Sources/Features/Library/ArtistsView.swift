@@ -5,6 +5,7 @@ public struct ArtistsView: View {
     @Bindable var store: LibraryStore
     @Bindable var coordinator: PlayerCoordinator
     @State private var selectedArtist: ArtistGroup?
+    @State private var inspectingTrack: TrackRow?
 
     public init(store: LibraryStore, coordinator: PlayerCoordinator) {
         self.store = store
@@ -38,11 +39,12 @@ public struct ArtistsView: View {
                         }
                         .tag(artist)
                     }
-                    .frame(minWidth: 220, idealWidth: 260, maxWidth: 340)
+                    .frame(minWidth: 220, idealWidth: 260, maxWidth: 340, maxHeight: .infinity)
 
                     artistTracksDetail
-                        .frame(minWidth: 360)
+                        .frame(minWidth: 360, maxWidth: .infinity, maxHeight: .infinity)
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
         .navigationTitle("艺术家")
@@ -51,6 +53,9 @@ public struct ArtistsView: View {
                 selectedArtist = store.artists.first
             }
         }
+        .sheet(item: $inspectingTrack) { track in
+            TrackDetailSheet(track: track, store: store)
+        }
     }
 
     @ViewBuilder
@@ -58,7 +63,14 @@ public struct ArtistsView: View {
         if let artist = selectedArtist {
             let tracks = store.tracks(for: artist)
             VStack(spacing: 0) {
-                HStack {
+                HStack(spacing: 14) {
+                    ArtworkThumbnailView(
+                        artworkHash: artist.artworkHash,
+                        artworkCache: store.artworkCache,
+                        size: 52,
+                        cornerRadius: 26,
+                        showsShadow: true
+                    )
                     VStack(alignment: .leading, spacing: 4) {
                         Text(artist.displayArtist)
                             .font(.title3)
@@ -73,47 +85,36 @@ public struct ArtistsView: View {
                     } label: {
                         Label("播放全部", systemImage: "play.fill")
                     }
+                    .buttonStyle(.borderedProminent)
                     .disabled(tracks.isEmpty)
                 }
-                .padding(14)
+                .padding(16)
+                .background(.bar)
 
                 Divider()
 
-                List {
-                    ForEach(Array(tracks.enumerated()), id: \.element.id) { index, row in
-                        let isPlaying = coordinator.playback.currentTrack?.id == row.id
-                        HStack {
-                            ArtworkThumbnailView(
-                                artworkHash: row.artworkHash,
+                ScrollView {
+                    LazyVStack(spacing: 2) {
+                        ForEach(Array(tracks.enumerated()), id: \.element.id) { index, row in
+                            TrackListRow(
+                                track: row,
+                                subtitle: row.album.isEmpty ? "未知专辑" : row.album,
+                                isPlaying: coordinator.playback.currentTrack?.id == row.id,
                                 artworkCache: store.artworkCache,
-                                size: 28
+                                playlists: store.playlists,
+                                onPlay: { coordinator.playAll(tracks, startingAt: index) },
+                                onEnqueue: { coordinator.enqueue(row) },
+                                onAddToPlaylist: { store.addTrack(row.id, toPlaylist: $0) },
+                                onInspect: { inspectingTrack = row }
                             )
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(row.title)
-                                    .fontWeight(isPlaying ? .semibold : .regular)
-                                    .foregroundStyle(isPlaying ? Color.accentColor : .primary)
-                                    .lineLimit(1)
-                                Text(row.album.isEmpty ? "—" : row.album)
-                                    .font(.caption2)
-                                    .foregroundStyle(.secondary)
-                                    .lineLimit(1)
-                            }
-                            Spacer()
-                            Text(row.formattedDuration)
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                                .monospacedDigit()
-                        }
-                        .contentShape(Rectangle())
-                        .onTapGesture(count: 2) {
-                            coordinator.playAll(tracks, startingAt: index)
                         }
                     }
+                    .padding(10)
                 }
-                .listStyle(.inset)
             }
         } else {
             ContentUnavailableView("选择一位艺术家", systemImage: "music.mic")
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
 }

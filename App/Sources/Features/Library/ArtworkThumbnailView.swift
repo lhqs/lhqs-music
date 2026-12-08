@@ -30,11 +30,25 @@ public struct ArtworkThumbnailView: View {
     let artworkHash: String?
     let artworkCache: ArtworkCache
     var size: CGFloat = 32
+    var cornerRadius: CGFloat?
+    var showsShadow: Bool = false
 
-    public init(artworkHash: String?, artworkCache: ArtworkCache, size: CGFloat = 32) {
+    public init(
+        artworkHash: String?,
+        artworkCache: ArtworkCache,
+        size: CGFloat = 32,
+        cornerRadius: CGFloat? = nil,
+        showsShadow: Bool = false
+    ) {
         self.artworkHash = artworkHash
         self.artworkCache = artworkCache
         self.size = size
+        self.cornerRadius = cornerRadius
+        self.showsShadow = showsShadow
+    }
+
+    private var resolvedRadius: CGFloat {
+        cornerRadius ?? (size >= 80 ? 10 : (size >= 40 ? 7 : 5))
     }
 
     public var body: some View {
@@ -46,15 +60,31 @@ public struct ArtworkThumbnailView: View {
                     .scaledToFill()
             } else {
                 ZStack {
-                    RoundedRectangle(cornerRadius: 4)
-                        .fill(Color.secondary.opacity(0.15))
+                    LinearGradient(
+                        colors: [
+                            Color.accentColor.opacity(0.14),
+                            Color.secondary.opacity(0.12)
+                        ],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
                     Image(systemName: "music.note")
-                        .font(.system(size: size * 0.45))
-                        .foregroundStyle(.secondary)
+                        .font(.system(size: size * 0.4, weight: .medium))
+                        .foregroundStyle(.secondary.opacity(0.8))
                 }
             }
         }
         .frame(width: size, height: size)
-        .clipShape(RoundedRectangle(cornerRadius: 4))
+        .clipShape(RoundedRectangle(cornerRadius: resolvedRadius, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: resolvedRadius, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5)
+        )
+        .shadow(
+            color: showsShadow ? Color.black.opacity(0.18) : .clear,
+            radius: showsShadow ? max(4, size * 0.08) : 0,
+            x: 0,
+            y: showsShadow ? 3 : 0
+        )
     }
 }

@@ -4,6 +4,7 @@ import SwiftUI
 public struct RecentPlaysView: View {
     @Bindable var store: LibraryStore
     @Bindable var coordinator: PlayerCoordinator
+    @State private var inspectingTrack: TrackRow?
 
     public init(store: LibraryStore, coordinator: PlayerCoordinator) {
         self.store = store
@@ -35,39 +36,29 @@ public struct RecentPlaysView: View {
                 )
             } else {
                 let tracks = store.recentPlays.map(\.track)
-                List {
-                    ForEach(Array(store.recentPlays.enumerated()), id: \.element.id) { index, entry in
-                        let isPlaying = coordinator.playback.currentTrack?.id == entry.track.id
-                        HStack(spacing: 10) {
-                            ArtworkThumbnailView(
-                                artworkHash: entry.track.artworkHash,
+                ScrollView {
+                    LazyVStack(spacing: 2) {
+                        ForEach(Array(store.recentPlays.enumerated()), id: \.element.id) { index, entry in
+                            TrackListRow(
+                                track: entry.track,
+                                trailingText: entry.playedAt.formatted(date: .abbreviated, time: .shortened),
+                                isPlaying: coordinator.playback.currentTrack?.id == entry.track.id,
                                 artworkCache: store.artworkCache,
-                                size: 30
+                                playlists: store.playlists,
+                                onPlay: { coordinator.playAll(tracks, startingAt: index) },
+                                onEnqueue: { coordinator.enqueue(entry.track) },
+                                onAddToPlaylist: { store.addTrack(entry.track.id, toPlaylist: $0) },
+                                onInspect: { inspectingTrack = entry.track }
                             )
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(entry.track.title)
-                                    .fontWeight(isPlaying ? .semibold : .regular)
-                                    .foregroundStyle(isPlaying ? Color.accentColor : .primary)
-                                    .lineLimit(1)
-                                Text(entry.track.artist.isEmpty ? "未知艺术家" : entry.track.artist)
-                                    .font(.caption2)
-                                    .foregroundStyle(.secondary)
-                                    .lineLimit(1)
-                            }
-                            Spacer()
-                            Text(entry.playedAt.formatted(date: .abbreviated, time: .shortened))
-                                .font(.caption2)
-                                .foregroundStyle(.secondary)
-                        }
-                        .contentShape(Rectangle())
-                        .onTapGesture(count: 2) {
-                            coordinator.playAll(tracks, startingAt: index)
                         }
                     }
+                    .padding(10)
                 }
-                .listStyle(.inset)
             }
         }
         .navigationTitle("最近播放")
+        .sheet(item: $inspectingTrack) { track in
+            TrackDetailSheet(track: track, store: store)
+        }
     }
 }

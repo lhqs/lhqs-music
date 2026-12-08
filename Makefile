@@ -2,6 +2,9 @@
 
 UNIT_TESTS := DatabaseRepositoryTests|LibraryQueryTests|PlaybackControllerTests|QueueManagerTests|ScannerAndNormalizerTests|IncrementalScanTests|PlaylistAndHistoryTests|PinyinAndStatePersistenceTests|LrcParserTests|Stage3AudioEnhancementsTests|Stage4AdvancedFeaturesTests
 
+# 图标风格变体: paper(暖纸白底墨色音符) | ink(炭黑底纸白音符) | bars(声波条)
+ICON_VARIANT ?= ink
+
 help:
 	@echo "lhqs-music Makefile targets:"
 	@echo "  make build   - Build debug binary via SwiftPM"
@@ -24,7 +27,7 @@ perf:
 	cd App && swift test --filter PerformanceBaselineTests
 
 icon:
-	swift scripts/generate-icon.swift App/Resources/AppIcon.icns
+	swift scripts/generate-icon.swift App/Resources/AppIcon.icns --variant $(ICON_VARIANT)
 
 app:
 	./scripts/package-app.sh

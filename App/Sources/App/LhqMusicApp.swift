@@ -55,6 +55,7 @@ struct LhqMusicApp: App {
                 AppShellView(store: libraryStore, coordinator: playerCoordinator)
             }
         }
+        .windowToolbarStyle(.unified(showsTitle: true))
         .commands {
             if let coordinator = playerCoordinator {
                 CommandMenu("播放控制") {
@@ -87,5 +88,41 @@ struct LhqMusicApp: App {
                 }
             }
         }
+
+        MenuBarExtra(
+            isInserted: .constant(libraryStore != nil && playerCoordinator != nil)
+        ) {
+            if let libraryStore, let playerCoordinator {
+                MenuBarPlayerView(
+                    coordinator: playerCoordinator,
+                    artworkCache: libraryStore.artworkCache
+                )
+            }
+        } label: {
+            if let playerCoordinator {
+                MenuBarStatusLabel(playback: playerCoordinator.playback)
+            } else {
+                Image(systemName: "music.note")
+            }
+        }
+        .menuBarExtraStyle(.window)
+    }
+}
+
+private struct MenuBarStatusLabel: View {
+    @Bindable var playback: PlaybackController
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Image(systemName: playback.status == .playing ? "waveform" : "music.note")
+            if let title = playback.currentTrack?.title, !title.isEmpty {
+                Text(truncatedTitle(title))
+            }
+        }
+    }
+
+    private func truncatedTitle(_ title: String) -> String {
+        if title.count <= 14 { return title }
+        return String(title.prefix(13)) + "…"
     }
 }

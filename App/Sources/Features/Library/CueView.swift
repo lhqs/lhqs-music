@@ -60,6 +60,7 @@ public struct CueView: View {
                         systemImage: "opticaldisc",
                         description: Text("点击右上角刷新目录中的 .cue，或手动打开 .cue 文件。")
                     )
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
                     List(cueAlbums, selection: $selectedAlbum) { item in
                         VStack(alignment: .leading, spacing: 2) {
@@ -74,11 +75,12 @@ public struct CueView: View {
                     .listStyle(.sidebar)
                 }
             }
-            .frame(minWidth: 220, idealWidth: 260, maxWidth: 340)
+            .frame(minWidth: 220, idealWidth: 260, maxWidth: 340, maxHeight: .infinity)
 
             cueDetail
-                .frame(minWidth: 380)
+                .frame(minWidth: 380, maxWidth: .infinity, maxHeight: .infinity)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .navigationTitle("CUE 分轨")
         .onAppear {
             if cueAlbums.isEmpty {
@@ -144,6 +146,7 @@ public struct CueView: View {
             }
         } else {
             ContentUnavailableView("选择一个 CUE 专辑", systemImage: "opticaldisc")
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
 

@@ -39,16 +39,21 @@ public struct LyricsPopoverView: View {
             } else if let lyrics, !lyrics.lines.isEmpty {
                 ScrollViewReader { proxy in
                     ScrollView {
-                        LazyVStack(spacing: 10) {
+                        LazyVStack(spacing: 12) {
                             ForEach(lyrics.lines) { line in
                                 let isActive = (line.id == activeIdx)
                                 Text(line.text)
-                                    .font(isActive ? .body.weight(.semibold) : .callout)
-                                    .foregroundStyle(isActive ? Color.accentColor : Color.secondary)
+                                    .font(isActive ? .headline.weight(.semibold) : .callout)
+                                    .foregroundStyle(isActive ? Color.accentColor : Color.secondary.opacity(0.8))
                                     .multilineTextAlignment(.center)
                                     .frame(maxWidth: .infinity)
-                                    .padding(.horizontal, 16)
-                                    .padding(.vertical, 2)
+                                    .padding(.horizontal, 18)
+                                    .padding(.vertical, 4)
+                                    .background(
+                                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                            .fill(isActive ? Color.accentColor.opacity(0.08) : Color.clear)
+                                            .padding(.horizontal, 10)
+                                    )
                                     .contentShape(Rectangle())
                                     .onTapGesture {
                                         if let t = line.time {

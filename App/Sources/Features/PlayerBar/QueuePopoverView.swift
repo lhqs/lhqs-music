@@ -88,6 +88,12 @@ public struct QueuePopoverView: View {
                             }
                             .buttonStyle(.plain)
                         }
+                        .padding(.vertical, 3)
+                        .padding(.horizontal, 6)
+                        .background(
+                            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                .fill(isCurrent ? Color.accentColor.opacity(0.08) : Color.clear)
+                        )
                         .contentShape(Rectangle())
                         .onTapGesture {
                             coordinator.jumpToQueueIndex(index)

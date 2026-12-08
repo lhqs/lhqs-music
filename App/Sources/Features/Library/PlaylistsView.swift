@@ -53,6 +53,7 @@ public struct PlaylistsView: View {
                         systemImage: "music.note.list",
                         description: Text("点击右上角 + 创建播放列表。")
                     )
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
                     List(store.playlists, selection: $selectedPlaylistId) { playlist in
                         HStack {
@@ -79,11 +80,12 @@ public struct PlaylistsView: View {
                     .listStyle(.sidebar)
                 }
             }
-            .frame(minWidth: 220, idealWidth: 250, maxWidth: 320)
+            .frame(minWidth: 220, idealWidth: 250, maxWidth: 320, maxHeight: .infinity)
 
             playlistDetail
-                .frame(minWidth: 380)
+                .frame(minWidth: 380, maxWidth: .infinity, maxHeight: .infinity)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .navigationTitle("播放列表")
         .onAppear {
             if selectedPlaylistId == nil {
@@ -135,6 +137,7 @@ public struct PlaylistsView: View {
                     } label: {
                         Label("播放全部", systemImage: "play.fill")
                     }
+                    .buttonStyle(.borderedProminent)
                     .disabled(entries.isEmpty)
 
                     Button {
@@ -145,6 +148,7 @@ public struct PlaylistsView: View {
                     .disabled(entries.isEmpty)
                 }
                 .padding(14)
+                .background(.bar)
 
                 Divider()
 
@@ -199,6 +203,7 @@ public struct PlaylistsView: View {
             }
         } else {
             ContentUnavailableView("选择或创建一个播放列表", systemImage: "music.note.list")
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
 

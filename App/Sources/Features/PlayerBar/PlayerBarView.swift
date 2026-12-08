@@ -4,54 +4,106 @@ import SwiftUI
 public struct PlayerBarView: View {
     @Bindable var coordinator: PlayerCoordinator
     let artworkCache: ArtworkCache
+    var onOpenImmersive: (() -> Void)?
 
-    @State private var isScrubbing = false
-    @State private var scrubTime: Double = 0
     @State private var showQueue = false
     @State private var showLyrics = false
+    @State private var isHoveringTrack = false
+    @State private var lastNonZeroVolume: Float = 0.8
 
-    public init(coordinator: PlayerCoordinator, artworkCache: ArtworkCache) {
+    public init(
+        coordinator: PlayerCoordinator,
+        artworkCache: ArtworkCache,
+        onOpenImmersive: (() -> Void)? = nil
+    ) {
         self.coordinator = coordinator
         self.artworkCache = artworkCache
+        self.onOpenImmersive = onOpenImmersive
     }
 
     public var body: some View {
         let playback = coordinator.playback
         let queue = coordinator.queue
-        let displayedTime = isScrubbing ? scrubTime : playback.currentTime
+        let currentTrack = playback.currentTrack
         let totalDuration = max(playback.duration, 0)
 
         HStack(spacing: 16) {
-            // Left: Artwork & Track Info
-            HStack(spacing: 10) {
-                ArtworkThumbnailView(
-                    artworkHash: playback.currentTrack?.artworkHash,
-                    artworkCache: artworkCache,
-                    size: 44
-                )
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(playback.currentTrack?.title ?? "未在播放")
-                        .font(.callout)
-                        .fontWeight(.medium)
-                        .lineLimit(1)
-                    Text(playback.currentTrack.map { $0.artist.isEmpty ? "未知艺术家" : $0.artist } ?? "选择一首歌曲开始播放")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
+            // Left: Artwork & Track Info (click to open Immersive Player)
+            Button {
+                if currentTrack != nil {
+                    onOpenImmersive?()
                 }
+            } label: {
+                HStack(spacing: 12) {
+                    ZStack {
+                        ArtworkThumbnailView(
+                            artworkHash: currentTrack?.artworkHash,
+                            artworkCache: artworkCache,
+                            size: 48,
+                            cornerRadius: 8,
+                            showsShadow: currentTrack != nil
+                        )
+
+                        if currentTrack != nil && isHoveringTrack {
+                            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                .fill(.black.opacity(0.45))
+                            Image(systemName: "arrow.up.left.and.arrow.down.right")
+                                .font(.caption)
+                                .fontWeight(.semibold)
+                                .foregroundStyle(.white)
+                        }
+                    }
+                    .frame(width: 48, height: 48)
+
+                    VStack(alignment: .leading, spacing: 3) {
+                        HStack(spacing: 6) {
+                            Text(currentTrack?.title ?? "未在播放")
+                                .font(.callout)
+                                .fontWeight(.semibold)
+                                .lineLimit(1)
+
+                            if let ext = currentTrack?.fileExtension {
+                                FormatBadge(ext)
+                            }
+                        }
+
+                        Text(currentTrack.map { $0.artist.isEmpty ? "未知艺术家" : $0.artist } ?? "选择一首歌曲开始播放")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
+                }
+                .contentShape(Rectangle())
             }
-            .frame(width: 240, alignment: .leading)
+            .buttonStyle(.plain)
+            .onHover { hovering in
+                isHoveringTrack = hovering
+            }
+            .help(currentTrack != nil ? "进入沉浸全屏播放" : "")
+            .frame(width: 260, alignment: .leading)
 
-            Spacer(minLength: 12)
+            Spacer(minLength: 8)
 
-            // Center: Controls & Seek Bar
+            // Center: Controls & Interactive Seek Bar
             VStack(spacing: 4) {
-                HStack(spacing: 18) {
+                HStack(spacing: 20) {
+                    Button {
+                        coordinator.cyclePlayMode()
+                    } label: {
+                        Image(systemName: playModeIcon(queue.playMode))
+                            .font(.callout)
+                            .foregroundStyle(queue.playMode == .sequential ? Color.secondary : Color.accentColor)
+                            .frame(width: 24, height: 24)
+                    }
+                    .buttonStyle(.plain)
+                    .help(playModeLabel(queue.playMode))
+
                     Button {
                         coordinator.playPrevious()
                     } label: {
                         Image(systemName: "backward.fill")
                             .font(.body)
+                            .frame(width: 26, height: 26)
                     }
                     .buttonStyle(.plain)
                     .disabled(queue.items.isEmpty)
@@ -60,48 +112,41 @@ public struct PlayerBarView: View {
                         playback.togglePlayPause()
                     } label: {
                         Image(systemName: playback.status == .playing ? "pause.circle.fill" : "play.circle.fill")
-                            .font(.system(size: 28))
+                            .font(.system(size: 32))
+                            .foregroundStyle(Color.primary)
                     }
                     .buttonStyle(.plain)
-                    .disabled(playback.currentTrack == nil && queue.items.isEmpty)
+                    .disabled(currentTrack == nil && queue.items.isEmpty)
 
                     Button {
                         coordinator.playNext()
                     } label: {
                         Image(systemName: "forward.fill")
                             .font(.body)
+                            .frame(width: 26, height: 26)
                     }
                     .buttonStyle(.plain)
                     .disabled(queue.items.isEmpty)
+
+                    // Symmetry spacer for playMode button
+                    Color.clear
+                        .frame(width: 24, height: 24)
                 }
 
                 HStack(spacing: 8) {
-                    Text(formatTime(displayedTime))
+                    Text(formatTime(playback.currentTime))
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                         .monospacedDigit()
                         .frame(width: 38, alignment: .trailing)
 
-                    Slider(
-                        value: Binding(
-                            get: { min(displayedTime, max(totalDuration, 1)) },
-                            set: { newValue in
-                                scrubTime = newValue
-                            }
-                        ),
-                        in: 0...max(totalDuration, 1),
-                        onEditingChanged: { editing in
-                            if editing {
-                                scrubTime = playback.currentTime
-                                isScrubbing = true
-                            } else {
-                                isScrubbing = false
-                                playback.seek(to: scrubTime)
-                            }
-                        }
-                    )
-                    .controlSize(.small)
-                    .disabled(playback.currentTrack == nil || totalDuration <= 0)
+                    InteractiveSeekBar(
+                        currentTime: playback.currentTime,
+                        duration: totalDuration,
+                        isEnabled: currentTrack != nil && totalDuration > 0
+                    ) { target in
+                        playback.seek(to: target)
+                    }
 
                     Text(formatTime(totalDuration))
                         .font(.caption2)
@@ -109,31 +154,38 @@ public struct PlayerBarView: View {
                         .monospacedDigit()
                         .frame(width: 38, alignment: .leading)
                 }
-                .frame(maxWidth: 420)
+                .frame(maxWidth: 440)
             }
 
-            Spacer(minLength: 12)
+            Spacer(minLength: 8)
 
-            // Right: Mode, Volume, Queue
-            HStack(spacing: 12) {
-                Button {
-                    coordinator.cyclePlayMode()
-                } label: {
-                    Image(systemName: playModeIcon(queue.playMode))
-                        .font(.body)
-                        .foregroundStyle(queue.playMode == .sequential ? Color.secondary : Color.accentColor)
-                }
-                .buttonStyle(.plain)
-                .help(playModeLabel(queue.playMode))
+            // Right: Volume, Lyrics, Queue
+            HStack(spacing: 10) {
+                HStack(spacing: 6) {
+                    Button {
+                        if playback.volume > 0 {
+                            lastNonZeroVolume = playback.volume
+                            playback.setVolume(0)
+                        } else {
+                            playback.setVolume(lastNonZeroVolume > 0 ? lastNonZeroVolume : 0.8)
+                        }
+                    } label: {
+                        Image(systemName: volumeIcon(playback.volume))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .frame(width: 16)
+                    }
+                    .buttonStyle(.plain)
+                    .help(playback.volume == 0 ? "取消静音" : "静音")
 
-                HStack(spacing: 4) {
-                    Image(systemName: playback.volume == 0 ? "speaker.slash.fill" : "speaker.wave.2.fill")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
                     Slider(
                         value: Binding(
                             get: { Double(playback.volume) },
-                            set: { playback.setVolume(Float($0)) }
+                            set: { newVal in
+                                let f = Float(newVal)
+                                if f > 0 { lastNonZeroVolume = f }
+                                playback.setVolume(f)
+                            }
                         ),
                         in: 0...1
                     )
@@ -145,10 +197,14 @@ public struct PlayerBarView: View {
                     showLyrics.toggle()
                 } label: {
                     Image(systemName: "quote.bubble")
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 4)
-                        .background(Color.secondary.opacity(0.12))
-                        .clipShape(RoundedRectangle(cornerRadius: 6))
+                        .font(.callout)
+                        .foregroundStyle(showLyrics ? Color.accentColor : .primary)
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 5)
+                        .background(
+                            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                .fill(showLyrics ? Color.accentColor.opacity(0.14) : Color.primary.opacity(0.06))
+                        )
                 }
                 .buttonStyle(.plain)
                 .help("歌词")
@@ -161,27 +217,55 @@ public struct PlayerBarView: View {
                 } label: {
                     HStack(spacing: 4) {
                         Image(systemName: "list.bullet")
+                            .font(.callout)
                         if !queue.items.isEmpty {
                             Text("\(queue.items.count)")
                                 .font(.caption2)
+                                .fontWeight(.medium)
                                 .monospacedDigit()
                         }
                     }
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 4)
-                    .background(Color.secondary.opacity(0.12))
-                    .clipShape(RoundedRectangle(cornerRadius: 6))
+                    .foregroundStyle(showQueue ? Color.accentColor : .primary)
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 5)
+                    .background(
+                        RoundedRectangle(cornerRadius: 7, style: .continuous)
+                            .fill(showQueue ? Color.accentColor.opacity(0.14) : Color.primary.opacity(0.06))
+                    )
                 }
                 .buttonStyle(.plain)
+                .help("播放队列")
                 .popover(isPresented: $showQueue, arrowEdge: .top) {
                     QueuePopoverView(coordinator: coordinator, artworkCache: artworkCache)
+                }
+
+                if currentTrack != nil, let onOpenImmersive {
+                    Button(action: onOpenImmersive) {
+                        Image(systemName: "arrow.up.left.and.arrow.down.right")
+                            .font(.caption)
+                            .foregroundStyle(.primary)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 6)
+                            .background(
+                                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                    .fill(Color.primary.opacity(0.06))
+                            )
+                    }
+                    .buttonStyle(.plain)
+                    .help("沉浸播放")
                 }
             }
             .frame(minWidth: 260, alignment: .trailing)
         }
-        .padding(.horizontal, 16)
+        .padding(.horizontal, 18)
         .padding(.vertical, 10)
-        .background(.bar)
+        .background(.regularMaterial)
+    }
+
+    private func volumeIcon(_ volume: Float) -> String {
+        if volume <= 0.001 { return "speaker.slash.fill" }
+        if volume < 0.4 { return "speaker.wave.1.fill" }
+        return "speaker.wave.2.fill"
     }
 
     private func formatTime(_ seconds: Double) -> String {
