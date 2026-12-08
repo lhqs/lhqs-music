@@ -5,6 +5,7 @@ public enum ImmersiveLayoutMode: String, CaseIterable, Identifiable, Sendable {
     case standard = "标准"
     case vinyl = "黑胶"
     case lyricsFocus = "歌词"
+    case kinetic = "律动"
 
     public var id: String { rawValue }
 }
@@ -14,12 +15,20 @@ public enum ImmersiveVisualStyle: String, CaseIterable, Identifiable, Sendable {
     case stageLight = "神光模式"
     case auroraWave = "极光律动"
     case stardust = "星尘微光"
-    case neonGlow = "霓虹夜幕"
+    case kineticLines = "节奏前线"
+    case soundPulse = "声波脉冲"
+    case cyberGrid = "空间矩阵"
+    case liquidNeon = "液态霓虹"
+    case meteorShower = "流星夜空"
+    case prismWaves = "棱镜光栅"
+    case amberCinema = "琥珀胶片"
     case galleryPaper = "美术馆纸韵"
 
     public var id: String { rawValue }
 
-    var isLight: Bool { self == .galleryPaper }
+    var isLight: Bool {
+        self == .galleryPaper || self == .kineticLines
+    }
 
     var primaryText: Color {
         isLight ? Color(red: 0.10, green: 0.10, blue: 0.12) : .white
@@ -30,7 +39,7 @@ public enum ImmersiveVisualStyle: String, CaseIterable, Identifiable, Sendable {
     }
 
     var inactiveLyricText: Color {
-        isLight ? Color(red: 0.10, green: 0.10, blue: 0.12).opacity(0.26) : .white.opacity(0.30)
+        isLight ? Color(red: 0.10, green: 0.10, blue: 0.12).opacity(0.28) : .white.opacity(0.30)
     }
 
     var activeLyricText: Color {
@@ -39,7 +48,13 @@ public enum ImmersiveVisualStyle: String, CaseIterable, Identifiable, Sendable {
         case .stageLight: Color(red: 1.0, green: 0.92, blue: 0.84)
         case .auroraWave: Color(red: 0.56, green: 0.97, blue: 0.88)
         case .stardust: Color(red: 1.0, green: 0.84, blue: 0.62)
-        case .neonGlow: Color(red: 0.96, green: 0.68, blue: 1.0)
+        case .kineticLines: Color(red: 0.09, green: 0.09, blue: 0.11)
+        case .soundPulse: Color(red: 0.54, green: 0.86, blue: 1.0)
+        case .cyberGrid: Color(red: 0.96, green: 0.68, blue: 1.0)
+        case .liquidNeon: Color(red: 1.0, green: 0.72, blue: 0.88)
+        case .meteorShower: Color(red: 0.76, green: 0.90, blue: 1.0)
+        case .prismWaves: Color(red: 0.86, green: 0.98, blue: 0.88)
+        case .amberCinema: Color(red: 1.0, green: 0.86, blue: 0.62)
         case .galleryPaper: Color(red: 0.08, green: 0.08, blue: 0.10)
         }
     }
@@ -50,7 +65,13 @@ public enum ImmersiveVisualStyle: String, CaseIterable, Identifiable, Sendable {
         case .stageLight: Color(red: 1.0, green: 0.42, blue: 0.28).opacity(0.55)
         case .auroraWave: Color(red: 0.30, green: 0.92, blue: 0.80).opacity(0.45)
         case .stardust: Color(red: 1.0, green: 0.72, blue: 0.35).opacity(0.42)
-        case .neonGlow: Color(red: 0.92, green: 0.32, blue: 0.95).opacity(0.65)
+        case .kineticLines: .black.opacity(0.08)
+        case .soundPulse: Color(red: 0.30, green: 0.72, blue: 1.0).opacity(0.55)
+        case .cyberGrid: Color(red: 0.92, green: 0.32, blue: 0.95).opacity(0.65)
+        case .liquidNeon: Color(red: 1.0, green: 0.32, blue: 0.68).opacity(0.60)
+        case .meteorShower: Color(red: 0.45, green: 0.78, blue: 1.0).opacity(0.55)
+        case .prismWaves: Color(red: 0.42, green: 0.95, blue: 0.82).opacity(0.50)
+        case .amberCinema: Color(red: 1.0, green: 0.66, blue: 0.25).opacity(0.45)
         case .galleryPaper: .clear
         }
     }
@@ -61,7 +82,13 @@ public enum ImmersiveVisualStyle: String, CaseIterable, Identifiable, Sendable {
         case .stageLight: Color(red: 1.0, green: 0.46, blue: 0.36)
         case .auroraWave: Color(red: 0.38, green: 0.93, blue: 0.83)
         case .stardust: Color(red: 0.99, green: 0.75, blue: 0.44)
-        case .neonGlow: Color(red: 0.92, green: 0.42, blue: 0.98)
+        case .kineticLines: Color(red: 0.12, green: 0.12, blue: 0.15)
+        case .soundPulse: Color(red: 0.42, green: 0.80, blue: 1.0)
+        case .cyberGrid: Color(red: 0.92, green: 0.42, blue: 0.98)
+        case .liquidNeon: Color(red: 1.0, green: 0.38, blue: 0.66)
+        case .meteorShower: Color(red: 0.56, green: 0.84, blue: 1.0)
+        case .prismWaves: Color(red: 0.48, green: 0.95, blue: 0.78)
+        case .amberCinema: Color(red: 0.98, green: 0.72, blue: 0.36)
         case .galleryPaper: Color(red: 0.12, green: 0.12, blue: 0.15)
         }
     }
@@ -69,7 +96,7 @@ public enum ImmersiveVisualStyle: String, CaseIterable, Identifiable, Sendable {
     var playButtonForeground: Color {
         switch self {
         case .classicFlow: .black
-        case .galleryPaper: .white
+        case .kineticLines, .galleryPaper: .white
         default: .white
         }
     }
@@ -151,6 +178,13 @@ public struct ImmersiveNowPlayingView: View {
                         )
                     case .lyricsFocus:
                         lyricsFocusLayout(
+                            track: track,
+                            isPlaying: isPlaying,
+                            activeIdx: activeIdx,
+                            size: geo.size
+                        )
+                    case .kinetic:
+                        kineticStageLayout(
                             track: track,
                             isPlaying: isPlaying,
                             activeIdx: activeIdx,
@@ -346,7 +380,6 @@ public struct ImmersiveNowPlayingView: View {
             Spacer(minLength: 0)
 
             ZStack(alignment: .topTrailing) {
-                // Rotating Vinyl Disc
                 TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: !isPlaying)) { context in
                     let angle = isPlaying ? (context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 16) / 16) * 360 : 0
                     ZStack {
@@ -400,11 +433,10 @@ public struct ImmersiveNowPlayingView: View {
                     .rotationEffect(.degrees(angle))
                 }
 
-                // Animated Tonearm
                 TonearmView(isPlaying: isPlaying, accent: style.accentFill)
-                    .offset(x: 42, y: -12)
+                    .offset(x: 28, y: -10)
             }
-            .frame(width: discSize + 60, height: discSize)
+            .frame(width: discSize + 64, height: discSize)
 
             trackMetadataView(track: track, alignment: .center, maxWidth: 460)
 
@@ -434,49 +466,154 @@ public struct ImmersiveNowPlayingView: View {
             lyricsScrollPanel(track: track, activeIdx: activeIdx, centered: true)
                 .frame(maxWidth: 820, maxHeight: .infinity)
 
-            // Compact Floating Bottom Dock
-            HStack(spacing: 18) {
-                HStack(spacing: 10) {
-                    ArtworkThumbnailView(
-                        artworkHash: track?.artworkHash,
-                        artworkCache: artworkCache,
-                        size: 42,
-                        cornerRadius: 8
-                    )
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(track?.title ?? "未在播放")
-                            .font(.callout)
-                            .fontWeight(.semibold)
-                            .foregroundStyle(style.primaryText)
-                            .lineLimit(1)
-                        Text(track.map { $0.artist.isEmpty ? "未知艺术家" : $0.artist } ?? "选择歌曲")
-                            .font(.caption)
-                            .foregroundStyle(style.secondaryText)
-                            .lineLimit(1)
-                    }
-                }
-                .frame(width: 220, alignment: .leading)
+            compactBottomDock(track: track, isPlaying: isPlaying, width: size.width)
+        }
+    }
 
-                seekBarCluster(track: track, width: min(max(size.width * 0.28, 220), 360))
+    // MARK: - Layout 4: Kinetic Dancing Lyrics Stage
 
-                transportControls(track: track, isPlaying: isPlaying, compact: true)
+    private func kineticStageLayout(track: TrackRow?, isPlaying: Bool, activeIdx: Int?, size: CGSize) -> some View {
+        let prevLine: String? = {
+            guard let lyrics, let activeIdx, activeIdx > 0 else { return nil }
+            return lyrics.lines[activeIdx - 1].text
+        }()
+        let currentLine: String = {
+            if track == nil { return "未在播放" }
+            guard let lyrics, !lyrics.lines.isEmpty else { return "纯音乐，请欣赏" }
+            if let activeIdx, lyrics.lines.indices.contains(activeIdx) {
+                return lyrics.lines[activeIdx].text
             }
-            .padding(.horizontal, 20)
-            .padding(.vertical, 12)
-            .background(
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .fill(style.pillBackground)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 18, style: .continuous)
-                            .strokeBorder(style.cardRimColor, lineWidth: 0.5)
+            return track?.title ?? "…"
+        }()
+        let nextLine: String? = {
+            guard let lyrics, let activeIdx, activeIdx + 1 < lyrics.lines.count else { return nil }
+            return lyrics.lines[activeIdx + 1].text
+        }()
+
+        // Deterministic choreographed placement per lyric index so lyrics dance across the stage
+        let step = abs(activeIdx ?? 0) % 6
+        let stageOffsets: [(x: CGFloat, y: CGFloat, angle: Double, align: Alignment, textAlign: TextAlignment)] = [
+            (-0.10, -0.06, -2.5, .leading, .leading),
+            (0.08, 0.04, 2.2, .trailing, .trailing),
+            (0.0, -0.08, -1.2, .center, .center),
+            (-0.08, 0.06, 2.8, .leading, .leading),
+            (0.10, -0.04, -2.0, .trailing, .trailing),
+            (0.0, 0.03, 1.4, .center, .center)
+        ]
+        let pose = stageOffsets[step]
+        let maxOffsetX = min(size.width * 0.14, 130)
+        let maxOffsetY = min(size.height * 0.10, 75)
+
+        return VStack(spacing: 16) {
+            Spacer(minLength: 0)
+
+            TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: !isPlaying)) { context in
+                let t = context.date.timeIntervalSinceReferenceDate
+                let driftX = isPlaying ? cos(t * 0.9 + Double(step)) * 14 : 0
+                let driftY = isPlaying ? sin(t * 1.4 + Double(step)) * 10 : 0
+                let breathe = isPlaying ? 1.0 + sin(t * 1.8) * 0.025 : 1.0
+                let dynamicTilt = pose.angle + (isPlaying ? sin(t * 1.1) * 1.2 : 0)
+
+                ZStack {
+                    // Giant drifting echo watermark behind the main lyric
+                    Text(currentLine)
+                        .font(.system(size: min(max(size.width * 0.075, 58), 96), weight: .black, design: .rounded))
+                        .foregroundStyle(style.activeLyricText.opacity(style.isLight ? 0.07 : 0.06))
+                        .lineLimit(1)
+                        .offset(x: -driftX * 1.8, y: -driftY * 1.6)
+                        .blur(radius: 2)
+                        .allowsHitTesting(false)
+
+                    VStack(spacing: 22) {
+                        if let prevLine, !prevLine.isEmpty {
+                            Text(prevLine)
+                                .font(.system(size: 18, weight: .medium, design: .rounded))
+                                .foregroundStyle(style.inactiveLyricText)
+                                .lineLimit(1)
+                                .frame(maxWidth: .infinity, alignment: pose.align)
+                                .offset(x: -pose.x * 40)
+                        }
+
+                        Text(currentLine)
+                            .font(.system(size: min(max(size.width * 0.04, 34), 52), weight: .heavy, design: .rounded))
+                            .foregroundStyle(style.activeLyricText)
+                            .shadow(color: style.lyricGlowColor, radius: 22)
+                            .multilineTextAlignment(pose.textAlign)
+                            .frame(maxWidth: .infinity, alignment: pose.align)
+                            .scaleEffect(breathe)
+                            .rotationEffect(.degrees(dynamicTilt))
+                            .id("kinetic-\(activeIdx ?? -1)-\(currentLine)")
+                            .transition(.asymmetric(
+                                insertion: .opacity.combined(with: .scale(scale: 0.86)).combined(with: .offset(y: 28)),
+                                removal: .opacity.combined(with: .scale(scale: 1.08)).combined(with: .offset(y: -28))
+                            ))
+
+                        if let nextLine, !nextLine.isEmpty {
+                            Text(nextLine)
+                                .font(.system(size: 18, weight: .medium, design: .rounded))
+                                .foregroundStyle(style.inactiveLyricText)
+                                .lineLimit(1)
+                                .frame(maxWidth: .infinity, alignment: pose.align)
+                                .offset(x: pose.x * 40)
+                        }
+                    }
+                    .frame(maxWidth: min(size.width * 0.78, 920))
+                    .offset(
+                        x: pose.x * maxOffsetX * 3.5 + driftX,
+                        y: pose.y * maxOffsetY * 2.5 + driftY
                     )
-            )
-            .padding(.horizontal, 36)
-            .padding(.bottom, 24)
+                    .animation(.spring(response: 0.55, dampingFraction: 0.76), value: activeIdx)
+                }
+            }
+
+            Spacer(minLength: 0)
+
+            compactBottomDock(track: track, isPlaying: isPlaying, width: size.width)
         }
     }
 
     // MARK: - Shared Subviews
+
+    private func compactBottomDock(track: TrackRow?, isPlaying: Bool, width: CGFloat) -> some View {
+        HStack(spacing: 18) {
+            HStack(spacing: 10) {
+                ArtworkThumbnailView(
+                    artworkHash: track?.artworkHash,
+                    artworkCache: artworkCache,
+                    size: 42,
+                    cornerRadius: 8
+                )
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(track?.title ?? "未在播放")
+                        .font(.callout)
+                        .fontWeight(.semibold)
+                        .foregroundStyle(style.primaryText)
+                        .lineLimit(1)
+                    Text(track.map { $0.artist.isEmpty ? "未知艺术家" : $0.artist } ?? "选择歌曲")
+                        .font(.caption)
+                        .foregroundStyle(style.secondaryText)
+                        .lineLimit(1)
+                }
+            }
+            .frame(width: 220, alignment: .leading)
+
+            seekBarCluster(track: track, width: min(max(width * 0.28, 220), 360))
+
+            transportControls(track: track, isPlaying: isPlaying, compact: true)
+        }
+        .padding(.horizontal, 20)
+        .padding(.vertical, 12)
+        .background(
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .fill(style.pillBackground)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 18, style: .continuous)
+                        .strokeBorder(style.cardRimColor, lineWidth: 0.5)
+                )
+        )
+        .padding(.horizontal, 36)
+        .padding(.bottom, 24)
+    }
 
     private func trackMetadataView(track: TrackRow?, alignment: HorizontalAlignment, maxWidth: CGFloat) -> some View {
         VStack(alignment: alignment, spacing: 5) {
@@ -691,41 +828,55 @@ public struct ImmersiveNowPlayingView: View {
     }
 }
 
-// MARK: - Animated Tonearm
+// MARK: - Unified Connected Tonearm
 
 private struct TonearmView: View {
     let isPlaying: Bool
     let accent: Color
 
     var body: some View {
-        ZStack(alignment: .top) {
-            // Pivot base
-            Circle()
-                .fill(Color(white: 0.25))
-                .frame(width: 28, height: 28)
-                .overlay(Circle().strokeBorder(Color.white.opacity(0.35), lineWidth: 1))
-                .shadow(color: .black.opacity(0.45), radius: 6, y: 3)
+        Canvas { ctx, size in
+            let pivot = CGPoint(x: size.width * 0.5, y: 18)
+            let elbow = CGPoint(x: pivot.x - 16, y: 112)
+            let tip = CGPoint(x: elbow.x - 18, y: 142)
 
-            // Arm shaft
-            RoundedRectangle(cornerRadius: 2.5, style: .continuous)
-                .fill(
-                    LinearGradient(
-                        colors: [Color(white: 0.85), Color(white: 0.52)],
-                        startPoint: .leading,
-                        endPoint: .trailing
-                    )
+            // Shadow arm
+            var armPath = Path()
+            armPath.move(to: pivot)
+            armPath.addLine(to: elbow)
+            armPath.addLine(to: tip)
+            ctx.stroke(
+                armPath,
+                with: .linearGradient(
+                    Gradient(colors: [Color(white: 0.88), Color(white: 0.56)]),
+                    startPoint: pivot,
+                    endPoint: tip
+                ),
+                style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round)
+            )
+
+            // Headshell / cartridge firmly attached to tip
+            let angle = atan2(tip.y - elbow.y, tip.x - elbow.x)
+            ctx.drawLayer { layer in
+                layer.translateBy(x: tip.x, y: tip.y)
+                layer.rotate(by: .radians(angle - .pi / 2))
+                let headRect = CGRect(x: -6, y: -4, width: 12, height: 22)
+                layer.fill(
+                    Path(roundedRect: headRect, cornerRadius: 3),
+                    with: .color(accent)
                 )
-                .frame(width: 5, height: 118)
-                .offset(y: 14)
+            }
 
-            // Cartridge head
-            RoundedRectangle(cornerRadius: 3, style: .continuous)
-                .fill(accent)
-                .frame(width: 14, height: 22)
-                .offset(x: -3, y: 126)
-                .rotationEffect(.degrees(18), anchor: .top)
+            // Pivot housing
+            let pivotRect = CGRect(x: pivot.x - 14, y: pivot.y - 14, width: 28, height: 28)
+            ctx.fill(Path(ellipseIn: pivotRect), with: .color(Color(white: 0.24)))
+            ctx.stroke(Path(ellipseIn: pivotRect), with: .color(.white.opacity(0.35)), lineWidth: 1.2)
+            let innerRect = CGRect(x: pivot.x - 5, y: pivot.y - 5, width: 10, height: 10)
+            ctx.fill(Path(ellipseIn: innerRect), with: .color(Color(white: 0.72)))
         }
-        .rotationEffect(.degrees(isPlaying ? 16 : -8), anchor: UnitPoint(x: 0.5, y: 0.1))
+        .frame(width: 90, height: 180)
+        .shadow(color: .black.opacity(0.45), radius: 8, y: 4)
+        .rotationEffect(.degrees(isPlaying ? 12 : -14), anchor: UnitPoint(x: 0.5, y: 0.1))
         .animation(.spring(response: 0.65, dampingFraction: 0.78), value: isPlaying)
     }
 }
@@ -780,7 +931,13 @@ private struct ImmersiveStageBackdrop: View {
         case .stageLight: 0.28
         case .auroraWave: 0.25
         case .stardust: 0.35
-        case .neonGlow: 0.22
+        case .kineticLines: 0.14
+        case .soundPulse: 0.20
+        case .cyberGrid: 0.18
+        case .liquidNeon: 0.20
+        case .meteorShower: 0.22
+        case .prismWaves: 0.20
+        case .amberCinema: 0.32
         case .galleryPaper: 0.12
         }
     }
@@ -828,7 +985,27 @@ private struct ImmersiveStageBackdrop: View {
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
             )
-        case .neonGlow:
+        case .kineticLines:
+            LinearGradient(
+                colors: [
+                    Color(red: 0.66, green: 0.65, blue: 0.64),
+                    Color(red: 0.77, green: 0.68, blue: 0.60),
+                    Color(red: 0.61, green: 0.60, blue: 0.59)
+                ],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+        case .soundPulse:
+            LinearGradient(
+                colors: [
+                    Color(red: 0.03, green: 0.06, blue: 0.14),
+                    Color(red: 0.05, green: 0.11, blue: 0.22),
+                    Color(red: 0.02, green: 0.03, blue: 0.08)
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+        case .cyberGrid:
             LinearGradient(
                 colors: [
                     Color(red: 0.05, green: 0.02, blue: 0.10),
@@ -837,6 +1014,47 @@ private struct ImmersiveStageBackdrop: View {
                 ],
                 startPoint: .top,
                 endPoint: .bottom
+            )
+        case .liquidNeon:
+            LinearGradient(
+                colors: [
+                    Color(red: 0.09, green: 0.03, blue: 0.14),
+                    Color(red: 0.04, green: 0.05, blue: 0.14),
+                    Color(red: 0.02, green: 0.02, blue: 0.06)
+                ],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+        case .meteorShower:
+            LinearGradient(
+                colors: [
+                    Color(red: 0.02, green: 0.04, blue: 0.11),
+                    Color(red: 0.04, green: 0.09, blue: 0.20),
+                    Color(red: 0.02, green: 0.03, blue: 0.07)
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+        case .prismWaves:
+            LinearGradient(
+                colors: [
+                    Color(red: 0.04, green: 0.05, blue: 0.09),
+                    Color(red: 0.07, green: 0.08, blue: 0.14),
+                    Color(red: 0.03, green: 0.03, blue: 0.06)
+                ],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+        case .amberCinema:
+            RadialGradient(
+                colors: [
+                    Color(red: 0.24, green: 0.12, blue: 0.05),
+                    Color(red: 0.11, green: 0.05, blue: 0.03),
+                    Color(red: 0.04, green: 0.02, blue: 0.02)
+                ],
+                center: .center,
+                startRadius: 40,
+                endRadius: max(size.width, size.height) * 0.75
             )
         case .galleryPaper:
             LinearGradient(
@@ -854,110 +1072,405 @@ private struct ImmersiveStageBackdrop: View {
     private var proceduralOverlay: some View {
         switch style {
         case .stageLight:
-            TimelineView(.animation(minimumInterval: 1.0 / 24.0, paused: !isPlaying)) { context in
-                let t = context.date.timeIntervalSinceReferenceDate
-                Canvas { ctx, canvasSize in
-                    let beams: [(originX: CGFloat, angle: Double, width: CGFloat, opacity: Double)] = [
-                        (0.22, sin(t * 0.45) * 0.22 + 0.18, 170, 0.22),
-                        (0.52, cos(t * 0.38) * 0.20 - 0.05, 220, 0.18),
-                        (0.80, sin(t * 0.52 + 1.4) * 0.22 - 0.24, 160, 0.20)
-                    ]
-                    for beam in beams {
-                        let start = CGPoint(x: canvasSize.width * beam.originX, y: -40)
-                        let endX = start.x + sin(beam.angle) * canvasSize.height * 1.2
-                        var path = Path()
-                        path.move(to: CGPoint(x: start.x - 16, y: start.y))
-                        path.addLine(to: CGPoint(x: start.x + 16, y: start.y))
-                        path.addLine(to: CGPoint(x: endX + beam.width, y: canvasSize.height + 40))
-                        path.addLine(to: CGPoint(x: endX - beam.width, y: canvasSize.height + 40))
-                        path.closeSubpath()
-
-                        ctx.fill(
-                            path,
-                            with: .linearGradient(
-                                Gradient(colors: [
-                                    Color(red: 1.0, green: 0.45, blue: 0.35).opacity(beam.opacity),
-                                    Color(red: 1.0, green: 0.30, blue: 0.25).opacity(0.02)
-                                ]),
-                                startPoint: start,
-                                endPoint: CGPoint(x: endX, y: canvasSize.height)
-                            )
-                        )
-                    }
-                }
-                .blur(radius: 24)
-            }
-
+            stageLightOverlay
         case .auroraWave:
-            TimelineView(.animation(minimumInterval: 1.0 / 24.0, paused: !isPlaying)) { context in
-                let t = context.date.timeIntervalSinceReferenceDate
-                Canvas { ctx, canvasSize in
-                    let ribbonColors: [Color] = [
-                        Color(red: 0.20, green: 0.90, blue: 0.78).opacity(0.22),
-                        Color(red: 0.48, green: 0.36, blue: 0.96).opacity(0.18)
-                    ]
-                    for (idx, color) in ribbonColors.enumerated() {
-                        let phase = Double(idx) * 2.1 + t * 0.35
-                        var path = Path()
-                        let baseY = canvasSize.height * (0.35 + Double(idx) * 0.18)
-                        path.move(to: CGPoint(x: 0, y: baseY))
-                        for x in stride(from: 0, through: canvasSize.width, by: 24) {
-                            let rel = x / max(canvasSize.width, 1)
-                            let y = baseY + sin(rel * .pi * 2.5 + phase) * 55
-                            path.addLine(to: CGPoint(x: x, y: y))
-                        }
-                        path.addLine(to: CGPoint(x: canvasSize.width, y: canvasSize.height))
-                        path.addLine(to: CGPoint(x: 0, y: canvasSize.height))
-                        path.closeSubpath()
-                        ctx.fill(path, with: .color(color))
-                    }
-                }
-                .blur(radius: 56)
-            }
-
+            auroraWaveOverlay
         case .stardust:
-            TimelineView(.animation(minimumInterval: 1.0 / 24.0, paused: !isPlaying)) { context in
-                let t = context.date.timeIntervalSinceReferenceDate
-                Canvas { ctx, canvasSize in
-                    for i in 0..<32 {
-                        let seed = Double(i) * 1.37
-                        let xFrac = (sin(seed * 3.1 + t * 0.08) * 0.5 + 0.5)
-                        let yRaw = (seed * 0.29 - t * (0.015 + Double(i % 5) * 0.004)).truncatingRemainder(dividingBy: 1.0)
-                        let yFrac = yRaw < 0 ? yRaw + 1.0 : yRaw
-                        let radius = CGFloat(2 + (i % 5) * 2)
-                        let rect = CGRect(
-                            x: xFrac * canvasSize.width,
-                            y: yFrac * canvasSize.height,
-                            width: radius,
-                            height: radius
-                        )
-                        ctx.fill(
-                            Path(ellipseIn: rect),
-                            with: .color(Color(red: 1.0, green: 0.84, blue: 0.60).opacity(0.12 + Double(i % 4) * 0.06))
-                        )
-                    }
-                }
-                .blur(radius: 1.5)
-            }
-
-        case .neonGlow:
-            ZStack {
-                RadialGradient(
-                    colors: [Color(red: 0.85, green: 0.20, blue: 0.90).opacity(0.28), .clear],
-                    center: .topTrailing,
-                    startRadius: 20,
-                    endRadius: max(size.width, size.height) * 0.6
-                )
-                RadialGradient(
-                    colors: [Color(red: 0.15, green: 0.78, blue: 0.95).opacity(0.22), .clear],
-                    center: .bottomLeading,
-                    startRadius: 20,
-                    endRadius: max(size.width, size.height) * 0.6
-                )
-            }
-
+            stardustOverlay
+        case .kineticLines:
+            kineticLinesOverlay
+        case .soundPulse:
+            soundPulseOverlay
+        case .cyberGrid:
+            cyberGridOverlay
+        case .liquidNeon:
+            liquidNeonOverlay
+        case .meteorShower:
+            meteorShowerOverlay
+        case .prismWaves:
+            prismWavesOverlay
+        case .amberCinema:
+            amberCinemaOverlay
         case .classicFlow, .galleryPaper:
             EmptyView()
+        }
+    }
+
+    private var stageLightOverlay: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: !isPlaying)) { context in
+            let t = context.date.timeIntervalSinceReferenceDate
+            ZStack {
+                Canvas { ctx, canvasSize in
+                    drawStageLights(ctx: &ctx, size: canvasSize, t: t)
+                }
+                .blur(radius: 22)
+
+                Canvas { ctx, canvasSize in
+                    drawStageDust(ctx: &ctx, size: canvasSize, t: t)
+                }
+                .blur(radius: 1)
+            }
+        }
+    }
+
+    private func drawStageLights(ctx: inout GraphicsContext, size: CGSize, t: Double) {
+        let beams: [(originX: CGFloat, angle: Double, width: CGFloat, color: Color, opacity: Double)] = [
+            (0.14, sin(t * 0.55) * 0.28 + 0.24, 190, Color(red: 1.0, green: 0.32, blue: 0.28), 0.34),
+            (0.36, cos(t * 0.44 + 0.8) * 0.24 + 0.06, 230, Color(red: 1.0, green: 0.62, blue: 0.25), 0.28),
+            (0.64, sin(t * 0.50 + 1.9) * 0.26 - 0.12, 220, Color(red: 0.96, green: 0.28, blue: 0.54), 0.30),
+            (0.86, cos(t * 0.62 + 2.7) * 0.28 - 0.26, 180, Color(red: 1.0, green: 0.45, blue: 0.30), 0.32)
+        ]
+        for beam in beams {
+            let start = CGPoint(x: size.width * beam.originX, y: -40)
+            let endX = start.x + sin(beam.angle) * size.height * 1.25
+            var path = Path()
+            path.move(to: CGPoint(x: start.x - 18, y: start.y))
+            path.addLine(to: CGPoint(x: start.x + 18, y: start.y))
+            path.addLine(to: CGPoint(x: endX + beam.width, y: size.height + 50))
+            path.addLine(to: CGPoint(x: endX - beam.width, y: size.height + 50))
+            path.closeSubpath()
+
+            ctx.fill(
+                path,
+                with: .linearGradient(
+                    Gradient(colors: [
+                        beam.color.opacity(beam.opacity),
+                        beam.color.opacity(0.03)
+                    ]),
+                    startPoint: start,
+                    endPoint: CGPoint(x: endX, y: size.height)
+                )
+            )
+        }
+    }
+
+    private func drawStageDust(ctx: inout GraphicsContext, size: CGSize, t: Double) {
+        for i in 0..<28 {
+            let seed = Double(i) * 2.13
+            let x = (sin(seed * 2.7 + t * 0.22) * 0.5 + 0.5) * size.width
+            let y = (cos(seed * 1.9 - t * 0.14) * 0.5 + 0.5) * size.height
+            let r = CGFloat(2 + (i % 4) * 2)
+            ctx.fill(
+                Path(ellipseIn: CGRect(x: x, y: y, width: r, height: r)),
+                with: .color(Color(red: 1.0, green: 0.85, blue: 0.65).opacity(0.25 + Double(i % 3) * 0.12))
+            )
+        }
+    }
+
+    private var auroraWaveOverlay: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: !isPlaying)) { context in
+            let t = context.date.timeIntervalSinceReferenceDate
+            Canvas { ctx, canvasSize in
+                let ribbons: [(color: Color, base: Double, amp: Double, speed: Double)] = [
+                    (Color(red: 0.16, green: 0.96, blue: 0.78).opacity(0.34), 0.28, 70, 0.45),
+                    (Color(red: 0.22, green: 0.72, blue: 1.00).opacity(0.28), 0.42, 60, 0.36),
+                    (Color(red: 0.64, green: 0.34, blue: 0.98).opacity(0.28), 0.56, 75, 0.52),
+                    (Color(red: 0.96, green: 0.32, blue: 0.68).opacity(0.20), 0.70, 55, 0.40)
+                ]
+                for (idx, r) in ribbons.enumerated() {
+                    let phase = Double(idx) * 1.7 + t * r.speed
+                    var path = Path()
+                    let baseY = canvasSize.height * r.base
+                    path.move(to: CGPoint(x: 0, y: baseY))
+                    for x in stride(from: 0, through: canvasSize.width, by: 20) {
+                        let rel = x / max(canvasSize.width, 1)
+                        let y = baseY + sin(rel * .pi * 2.8 + phase) * r.amp + cos(rel * .pi * 1.4 - phase * 0.7) * 26
+                        path.addLine(to: CGPoint(x: x, y: y))
+                    }
+                    path.addLine(to: CGPoint(x: canvasSize.width, y: canvasSize.height))
+                    path.addLine(to: CGPoint(x: 0, y: canvasSize.height))
+                    path.closeSubpath()
+                    ctx.fill(path, with: .color(r.color))
+                }
+            }
+            .blur(radius: 44)
+        }
+    }
+
+    private var stardustOverlay: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: !isPlaying)) { context in
+            let t = context.date.timeIntervalSinceReferenceDate
+            Canvas { ctx, canvasSize in
+                let palette: [Color] = [
+                    Color(red: 1.0, green: 0.84, blue: 0.55),
+                    Color(red: 1.0, green: 0.62, blue: 0.74),
+                    Color(red: 0.62, green: 0.85, blue: 1.0)
+                ]
+                for i in 0..<52 {
+                    let seed = Double(i) * 1.47
+                    let xFrac = (sin(seed * 3.1 + t * 0.12) * 0.5 + 0.5)
+                    let yRaw = (seed * 0.29 - t * (0.025 + Double(i % 6) * 0.006)).truncatingRemainder(dividingBy: 1.0)
+                    let yFrac = yRaw < 0 ? yRaw + 1.0 : yRaw
+                    let pulse = 0.65 + 0.35 * sin(t * 2.2 + seed)
+                    let radius = CGFloat(3 + (i % 6) * 2) * pulse
+                    let color = palette[i % palette.count]
+                    let rect = CGRect(
+                        x: xFrac * canvasSize.width,
+                        y: yFrac * canvasSize.height,
+                        width: radius,
+                        height: radius
+                    )
+                    ctx.fill(
+                        Path(ellipseIn: rect),
+                        with: .color(color.opacity(0.20 + Double(i % 4) * 0.12))
+                    )
+                }
+            }
+            .blur(radius: 1.2)
+        }
+    }
+
+    private var kineticLinesOverlay: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: !isPlaying)) { context in
+            let t = context.date.timeIntervalSinceReferenceDate
+            ZStack {
+                RadialGradient(
+                    colors: [Color(red: 1.0, green: 0.82, blue: 0.62).opacity(0.38), .clear],
+                    center: UnitPoint(x: 0.72 + sin(t * 0.35) * 0.12, y: 0.28 + cos(t * 0.3) * 0.1),
+                    startRadius: 20,
+                    endRadius: max(size.width, size.height) * 0.65
+                )
+
+                Canvas { ctx, canvasSize in
+                    drawKineticLines(ctx: &ctx, size: canvasSize, t: t)
+                }
+            }
+        }
+    }
+
+    private func drawKineticLines(ctx: inout GraphicsContext, size: CGSize, t: Double) {
+        let specs: [(y1: CGFloat, y2: CGFloat, width: CGFloat, speed: Double, amp: CGFloat, opacity: Double)] = [
+            (0.24, 0.72, 3.2, 0.75, 0.18, 0.82),
+            (0.76, 0.64, 4.6, 0.58, 0.14, 0.74),
+            (0.0, 1.0, 3.8, 0.65, 0.20, 0.78),
+            (0.15, 0.35, 1.6, 0.90, 0.12, 0.45),
+            (0.88, 0.20, 2.0, 0.52, 0.16, 0.50)
+        ]
+
+        for (idx, s) in specs.enumerated() {
+            var path = Path()
+            if idx != 2 {
+                let leftY = size.height * (s.y1 + sin(t * s.speed + Double(idx) * 1.2) * s.amp)
+                let rightY = size.height * (s.y2 + cos(t * s.speed + Double(idx) * 0.9) * s.amp)
+                path.move(to: CGPoint(x: -20, y: leftY))
+                path.addLine(to: CGPoint(x: size.width + 20, y: rightY))
+            } else {
+                let topX = size.width * (0.74 + sin(t * s.speed) * s.amp)
+                let botX = size.width * (0.42 + cos(t * s.speed) * s.amp)
+                path.move(to: CGPoint(x: topX, y: -20))
+                path.addLine(to: CGPoint(x: botX, y: size.height + 20))
+            }
+            ctx.stroke(path, with: .color(.black.opacity(s.opacity)), lineWidth: s.width)
+        }
+    }
+
+    private var soundPulseOverlay: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: !isPlaying)) { context in
+            let t = context.date.timeIntervalSinceReferenceDate
+            Canvas { ctx, canvasSize in
+                let center = CGPoint(x: canvasSize.width * 0.5, y: canvasSize.height * 0.48)
+                let maxR = max(canvasSize.width, canvasSize.height) * 0.58
+
+                for i in 0..<6 {
+                    let phase = (t * 0.35 + Double(i) / 6.0).truncatingRemainder(dividingBy: 1.0)
+                    let r = maxR * phase
+                    let alpha = (1.0 - phase) * 0.42
+                    let ringColor = i % 2 == 0
+                        ? Color(red: 0.32, green: 0.82, blue: 1.0)
+                        : Color(red: 0.58, green: 0.44, blue: 1.0)
+                    let rect = CGRect(x: center.x - r, y: center.y - r, width: r * 2, height: r * 2)
+                    ctx.stroke(
+                        Path(ellipseIn: rect),
+                        with: .color(ringColor.opacity(alpha)),
+                        lineWidth: 2.2
+                    )
+                }
+
+                let barCount = 48
+                let baseRadius = min(canvasSize.width, canvasSize.height) * 0.22
+                for b in 0..<barCount {
+                    let angle = (Double(b) / Double(barCount)) * .pi * 2 + t * 0.25
+                    let amp = (sin(t * 4.2 + Double(b) * 0.65) * 0.5 + 0.5) * 42 + 10
+                    let p1 = CGPoint(
+                        x: center.x + cos(angle) * baseRadius,
+                        y: center.y + sin(angle) * baseRadius
+                    )
+                    let p2 = CGPoint(
+                        x: center.x + cos(angle) * (baseRadius + amp),
+                        y: center.y + sin(angle) * (baseRadius + amp)
+                    )
+                    var bar = Path()
+                    bar.move(to: p1)
+                    bar.addLine(to: p2)
+                    ctx.stroke(
+                        bar,
+                        with: .color(Color(red: 0.45, green: 0.88, blue: 1.0).opacity(0.32)),
+                        style: StrokeStyle(lineWidth: 3, lineCap: .round)
+                    )
+                }
+            }
+            .blur(radius: 0.8)
+        }
+    }
+
+    private var cyberGridOverlay: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: !isPlaying)) { context in
+            let t = context.date.timeIntervalSinceReferenceDate
+            Canvas { ctx, canvasSize in
+                let horizonY = canvasSize.height * 0.50
+                let vp = CGPoint(x: canvasSize.width * 0.5, y: horizonY)
+
+                let sunR = min(canvasSize.width, canvasSize.height) * 0.16
+                let sunRect = CGRect(x: vp.x - sunR, y: horizonY - sunR * 0.85, width: sunR * 2, height: sunR * 2)
+                ctx.fill(
+                    Path(ellipseIn: sunRect),
+                    with: .linearGradient(
+                        Gradient(colors: [
+                            Color(red: 1.0, green: 0.32, blue: 0.68).opacity(0.42),
+                            Color(red: 0.55, green: 0.20, blue: 0.95).opacity(0.12)
+                        ]),
+                        startPoint: CGPoint(x: vp.x, y: horizonY - sunR),
+                        endPoint: CGPoint(x: vp.x, y: horizonY + sunR)
+                    )
+                )
+
+                for i in -9...9 {
+                    let sway = sin(t * 0.4) * 18
+                    let botX = vp.x + CGFloat(i) * (canvasSize.width * 0.11) + sway
+                    var path = Path()
+                    path.move(to: vp)
+                    path.addLine(to: CGPoint(x: botX, y: canvasSize.height))
+                    ctx.stroke(path, with: .color(Color(red: 0.85, green: 0.34, blue: 1.0).opacity(0.34)), lineWidth: 1.2)
+                }
+
+                for i in 0..<12 {
+                    let p = ((Double(i) / 12.0) + t * 0.26).truncatingRemainder(dividingBy: 1.0)
+                    let y = horizonY + pow(p, 2.2) * (canvasSize.height - horizonY)
+                    var path = Path()
+                    path.move(to: CGPoint(x: 0, y: y))
+                    path.addLine(to: CGPoint(x: canvasSize.width, y: y))
+                    ctx.stroke(path, with: .color(Color(red: 0.25, green: 0.88, blue: 1.0).opacity(0.36 * p)), lineWidth: 1.3)
+                }
+            }
+        }
+    }
+
+    private var liquidNeonOverlay: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: !isPlaying)) { context in
+            let t = context.date.timeIntervalSinceReferenceDate
+            Canvas { ctx, canvasSize in
+                let blobs: [(cx: Double, cy: Double, rx: Double, ry: Double, r: CGFloat, color: Color)] = [
+                    (0.30, 0.35, 0.22, 0.18, 220, Color(red: 1.0, green: 0.24, blue: 0.56).opacity(0.42)),
+                    (0.70, 0.45, 0.20, 0.22, 240, Color(red: 0.36, green: 0.32, blue: 1.0).opacity(0.40)),
+                    (0.50, 0.72, 0.24, 0.16, 210, Color(red: 0.18, green: 0.88, blue: 0.92).opacity(0.34)),
+                    (0.24, 0.68, 0.16, 0.18, 170, Color(red: 0.98, green: 0.52, blue: 0.26).opacity(0.30))
+                ]
+                for (i, b) in blobs.enumerated() {
+                    let x = canvasSize.width * (b.cx + sin(t * (0.42 + Double(i) * 0.09) + Double(i)) * b.rx)
+                    let y = canvasSize.height * (b.cy + cos(t * (0.36 + Double(i) * 0.08) + Double(i) * 1.3) * b.ry)
+                    let rect = CGRect(x: x - b.r, y: y - b.r, width: b.r * 2, height: b.r * 2)
+                    ctx.fill(Path(ellipseIn: rect), with: .color(b.color))
+                }
+            }
+            .blur(radius: 68)
+        }
+    }
+
+    private var meteorShowerOverlay: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: !isPlaying)) { context in
+            let t = context.date.timeIntervalSinceReferenceDate
+            Canvas { ctx, canvasSize in
+                // Twinkling stars
+                for i in 0..<48 {
+                    let seed = Double(i) * 2.17
+                    let x = (sin(seed * 4.3) * 0.5 + 0.5) * canvasSize.width
+                    let y = (cos(seed * 3.7) * 0.5 + 0.5) * canvasSize.height * 0.85
+                    let alpha = 0.20 + 0.55 * (sin(t * 2.8 + seed) * 0.5 + 0.5)
+                    let sz = CGFloat(1.5 + Double(i % 3))
+                    ctx.fill(
+                        Path(ellipseIn: CGRect(x: x, y: y, width: sz, height: sz)),
+                        with: .color(.white.opacity(alpha))
+                    )
+                }
+
+                // Diagonal shooting meteors
+                for m in 0..<5 {
+                    let cycle = 4.2 + Double(m) * 1.1
+                    let p = ((t + Double(m) * 1.9).truncatingRemainder(dividingBy: cycle)) / cycle
+                    guard p < 0.45 else { continue }
+                    let progress = p / 0.45
+                    let startX = canvasSize.width * (0.25 + Double(m) * 0.16)
+                    let startY = canvasSize.height * (0.04 + Double(m % 3) * 0.12)
+                    let dx = -canvasSize.width * 0.32 * progress
+                    let dy = canvasSize.height * 0.36 * progress
+                    let head = CGPoint(x: startX + dx, y: startY + dy)
+                    let tail = CGPoint(x: head.x + 85, y: head.y - 95)
+
+                    var path = Path()
+                    path.move(to: tail)
+                    path.addLine(to: head)
+                    ctx.stroke(
+                        path,
+                        with: .linearGradient(
+                            Gradient(colors: [
+                                Color.white.opacity(0.0),
+                                Color(red: 0.56, green: 0.86, blue: 1.0).opacity(0.85 * (1.0 - progress * 0.4))
+                            ]),
+                            startPoint: tail,
+                            endPoint: head
+                        ),
+                        style: StrokeStyle(lineWidth: 2.2, lineCap: .round)
+                    )
+                }
+            }
+        }
+    }
+
+    private var prismWavesOverlay: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: !isPlaying)) { context in
+            let t = context.date.timeIntervalSinceReferenceDate
+            Canvas { ctx, canvasSize in
+                let colors: [Color] = [
+                    Color(red: 0.25, green: 0.95, blue: 0.82),
+                    Color(red: 0.38, green: 0.64, blue: 1.0),
+                    Color(red: 0.88, green: 0.38, blue: 0.96),
+                    Color(red: 1.0, green: 0.72, blue: 0.32)
+                ]
+                for (i, color) in colors.enumerated() {
+                    let angle = t * 0.22 + Double(i) * 0.65
+                    let cx = canvasSize.width * 0.5 + cos(angle) * canvasSize.width * 0.16
+                    let cy = canvasSize.height * 0.5 + sin(angle * 0.8) * canvasSize.height * 0.14
+                    let w = canvasSize.width * 0.48
+                    let h = CGFloat(44)
+                    ctx.drawLayer { layer in
+                        layer.translateBy(x: cx, y: cy)
+                        layer.rotate(by: .radians(angle * 0.6))
+                        let rect = CGRect(x: -w * 0.5, y: -h * 0.5, width: w, height: h)
+                        layer.fill(Path(roundedRect: rect, cornerRadius: h * 0.5), with: .color(color.opacity(0.28)))
+                    }
+                }
+            }
+            .blur(radius: 36)
+        }
+    }
+
+    private var amberCinemaOverlay: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: !isPlaying)) { context in
+            let t = context.date.timeIntervalSinceReferenceDate
+            Canvas { ctx, canvasSize in
+                for i in 0..<18 {
+                    let seed = Double(i) * 1.91
+                    let x = (sin(seed * 2.3 + t * 0.16) * 0.5 + 0.5) * canvasSize.width
+                    let y = (cos(seed * 1.7 + t * 0.12) * 0.5 + 0.5) * canvasSize.height
+                    let r = CGFloat(24 + (i % 5) * 18)
+                    let rect = CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2)
+                    ctx.fill(
+                        Path(ellipseIn: rect),
+                        with: .color(Color(red: 1.0, green: 0.68, blue: 0.28).opacity(0.08 + Double(i % 3) * 0.04))
+                    )
+                }
+            }
+            .blur(radius: 18)
         }
     }
 }
@@ -969,20 +1482,20 @@ private struct PlayerModePopover: View {
     @Binding var visualStyle: ImmersiveVisualStyle
 
     private let styleColumns = [
-        GridItem(.flexible(), spacing: 10),
-        GridItem(.flexible(), spacing: 10)
+        GridItem(.flexible(), spacing: 8),
+        GridItem(.flexible(), spacing: 8),
+        GridItem(.flexible(), spacing: 8)
     ]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            // Layout Mode Selector
             VStack(alignment: .leading, spacing: 8) {
                 Text("布局模式")
                     .font(.caption)
                     .fontWeight(.semibold)
                     .foregroundStyle(.secondary)
 
-                HStack(spacing: 10) {
+                HStack(spacing: 8) {
                     ForEach(ImmersiveLayoutMode.allCases) { mode in
                         let isSelected = (mode == layoutMode)
                         Button {
@@ -990,7 +1503,7 @@ private struct PlayerModePopover: View {
                         } label: {
                             VStack(spacing: 6) {
                                 layoutWireframe(mode, isSelected: isSelected)
-                                    .frame(height: 40)
+                                    .frame(height: 38)
                                     .frame(maxWidth: .infinity)
                                     .background(
                                         RoundedRectangle(cornerRadius: 8, style: .continuous)
@@ -1001,7 +1514,7 @@ private struct PlayerModePopover: View {
                                             .strokeBorder(isSelected ? Color.accentColor : Color.primary.opacity(0.08), lineWidth: isSelected ? 1.5 : 0.5)
                                     )
 
-                                HStack(spacing: 4) {
+                                HStack(spacing: 3) {
                                     Image(systemName: isSelected ? "record.circle.fill" : "circle")
                                         .font(.caption2)
                                         .foregroundStyle(isSelected ? Color.accentColor : .secondary)
@@ -1018,7 +1531,6 @@ private struct PlayerModePopover: View {
 
             Divider()
 
-            // Visual Stage Style Grid
             VStack(alignment: .leading, spacing: 8) {
                 Text("舞台动效与风格")
                     .font(.caption)
@@ -1034,7 +1546,7 @@ private struct PlayerModePopover: View {
                             VStack(spacing: 5) {
                                 ZStack(alignment: .bottomTrailing) {
                                     stylePreviewCard(item)
-                                        .frame(height: 62)
+                                        .frame(height: 58)
                                         .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
                                         .overlay(
                                             RoundedRectangle(cornerRadius: 9, style: .continuous)
@@ -1061,7 +1573,7 @@ private struct PlayerModePopover: View {
             }
         }
         .padding(16)
-        .frame(width: 310)
+        .frame(width: 390)
     }
 
     @ViewBuilder
@@ -1069,24 +1581,29 @@ private struct PlayerModePopover: View {
         let fg = isSelected ? Color.accentColor : Color.secondary.opacity(0.7)
         switch mode {
         case .standard:
-            HStack(spacing: 6) {
-                Circle().fill(fg).frame(width: 14, height: 14)
-                VStack(alignment: .leading, spacing: 3) {
-                    Capsule().fill(fg).frame(width: 18, height: 2.5)
-                    Capsule().fill(fg.opacity(0.6)).frame(width: 14, height: 2.5)
-                    Capsule().fill(fg.opacity(0.4)).frame(width: 16, height: 2.5)
+            HStack(spacing: 5) {
+                Circle().fill(fg).frame(width: 12, height: 12)
+                VStack(alignment: .leading, spacing: 2.5) {
+                    Capsule().fill(fg).frame(width: 15, height: 2)
+                    Capsule().fill(fg.opacity(0.6)).frame(width: 12, height: 2)
+                    Capsule().fill(fg.opacity(0.4)).frame(width: 13, height: 2)
                 }
             }
         case .vinyl:
             ZStack {
-                Circle().strokeBorder(fg, lineWidth: 2).frame(width: 22, height: 22)
-                Circle().fill(fg).frame(width: 6, height: 6)
+                Circle().strokeBorder(fg, lineWidth: 2).frame(width: 20, height: 20)
+                Circle().fill(fg).frame(width: 5, height: 5)
             }
         case .lyricsFocus:
             VStack(spacing: 3) {
-                Capsule().fill(fg.opacity(0.45)).frame(width: 22, height: 2.5)
-                Capsule().fill(fg).frame(width: 30, height: 3)
-                Capsule().fill(fg.opacity(0.45)).frame(width: 20, height: 2.5)
+                Capsule().fill(fg.opacity(0.45)).frame(width: 18, height: 2)
+                Capsule().fill(fg).frame(width: 26, height: 2.5)
+                Capsule().fill(fg.opacity(0.45)).frame(width: 16, height: 2)
+            }
+        case .kinetic:
+            ZStack {
+                Capsule().fill(fg.opacity(0.4)).frame(width: 26, height: 1.5).rotationEffect(.degrees(-18))
+                Capsule().fill(fg).frame(width: 22, height: 3)
             }
         }
     }
@@ -1119,11 +1636,60 @@ private struct PlayerModePopover: View {
                     startPoint: .topLeading,
                     endPoint: .bottomTrailing
                 )
-            case .neonGlow:
+            case .kineticLines:
+                ZStack {
+                    LinearGradient(
+                        colors: [Color(red: 0.70, green: 0.69, blue: 0.68), Color(red: 0.78, green: 0.69, blue: 0.61)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                    Path { p in
+                        p.move(to: CGPoint(x: 0, y: 18))
+                        p.addLine(to: CGPoint(x: 140, y: 42))
+                        p.move(to: CGPoint(x: 98, y: 0))
+                        p.addLine(to: CGPoint(x: 72, y: 58))
+                    }
+                    .stroke(Color.black.opacity(0.75), lineWidth: 1.5)
+                }
+            case .soundPulse:
+                ZStack {
+                    LinearGradient(
+                        colors: [Color(red: 0.04, green: 0.10, blue: 0.22), Color(red: 0.02, green: 0.04, blue: 0.10)],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                    Circle().strokeBorder(Color(red: 0.42, green: 0.80, blue: 1.0).opacity(0.35), lineWidth: 1).frame(width: 44, height: 44)
+                    Circle().strokeBorder(Color(red: 0.42, green: 0.80, blue: 1.0).opacity(0.55), lineWidth: 1).frame(width: 26, height: 26)
+                }
+            case .cyberGrid:
                 LinearGradient(
                     colors: [Color(red: 0.16, green: 0.04, blue: 0.26), Color(red: 0.05, green: 0.02, blue: 0.10)],
                     startPoint: .top,
                     endPoint: .bottom
+                )
+            case .liquidNeon:
+                LinearGradient(
+                    colors: [Color(red: 0.86, green: 0.20, blue: 0.52), Color(red: 0.22, green: 0.20, blue: 0.72)],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
+            case .meteorShower:
+                LinearGradient(
+                    colors: [Color(red: 0.03, green: 0.06, blue: 0.16), Color(red: 0.06, green: 0.14, blue: 0.30)],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+            case .prismWaves:
+                LinearGradient(
+                    colors: [Color(red: 0.10, green: 0.28, blue: 0.32), Color(red: 0.32, green: 0.14, blue: 0.38)],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
+            case .amberCinema:
+                LinearGradient(
+                    colors: [Color(red: 0.32, green: 0.16, blue: 0.06), Color(red: 0.12, green: 0.06, blue: 0.03)],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
                 )
             case .galleryPaper:
                 LinearGradient(
