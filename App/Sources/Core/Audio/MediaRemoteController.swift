@@ -8,6 +8,9 @@ public final class MediaRemoteController {
     private let artworkCache: ArtworkCache
     private var commandTokens: [Any] = []
 
+    private var cachedArtworkHash: String?
+    private var cachedMediaArtwork: MPMediaItemArtwork?
+
     public init(coordinator: PlayerCoordinator, artworkCache: ArtworkCache) {
         self.coordinator = coordinator
         self.artworkCache = artworkCache
@@ -24,6 +27,8 @@ public final class MediaRemoteController {
         guard let track = playback.currentTrack else {
             infoCenter.nowPlayingInfo = nil
             infoCenter.playbackState = .stopped
+            cachedArtworkHash = nil
+            cachedMediaArtwork = nil
             return
         }
 
@@ -37,10 +42,32 @@ public final class MediaRemoteController {
         ]
 
         if let hash = track.artworkHash {
-            let url = artworkCache.thumbnailURL(for: hash)
-            if let artwork = Self.makeArtwork(from: url) {
-                info[MPMediaItemPropertyArtwork] = artwork
+            if hash == cachedArtworkHash, let cached = cachedMediaArtwork {
+                info[MPMediaItemPropertyArtwork] = cached
+            } else {
+                // Load MPMediaItemArtwork off the Main Thread to keep track switching instant
+                let url = artworkCache.thumbnailURL(for: hash)
+                let expectedTrackId = track.id
+                cachedArtworkHash = hash
+                cachedMediaArtwork = nil
+                Task.detached(priority: .utility) { [weak self] in
+                    let artwork = Self.makeArtwork(from: url)
+                    await MainActor.run { [weak self] in
+                        guard let self,
+                              self.cachedArtworkHash == hash,
+                              self.coordinator?.playback.currentTrack?.id == expectedTrackId else { return }
+                        self.cachedMediaArtwork = artwork
+                        if let artwork {
+                            var updated = MPNowPlayingInfoCenter.default().nowPlayingInfo ?? [:]
+                            updated[MPMediaItemPropertyArtwork] = artwork
+                            MPNowPlayingInfoCenter.default().nowPlayingInfo = updated
+                        }
+                    }
+                }
             }
+        } else {
+            cachedArtworkHash = nil
+            cachedMediaArtwork = nil
         }
 
         infoCenter.nowPlayingInfo = info

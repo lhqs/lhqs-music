@@ -50,15 +50,20 @@ public final class QueueManager {
             self.currentIndex = items.isEmpty ? nil : 0
         }
 
-        if let restoredShuffle, restoredShuffle.count == items.count {
-            self.shuffleOrder = restoredShuffle
-            if let cur = self.currentIndex, let pos = restoredShuffle.firstIndex(of: cur) {
-                self.shufflePosition = pos
+        if playMode == .shuffle {
+            if let restoredShuffle, restoredShuffle.count == items.count {
+                self.shuffleOrder = restoredShuffle
+                if let cur = self.currentIndex, let pos = restoredShuffle.firstIndex(of: cur) {
+                    self.shufflePosition = pos
+                } else {
+                    self.shufflePosition = 0
+                }
             } else {
-                self.shufflePosition = 0
+                rebuildShuffleOrder(keepingCurrentIndex: self.currentIndex)
             }
         } else {
-            rebuildShuffleOrder(keepingCurrentIndex: self.currentIndex)
+            self.shuffleOrder = []
+            self.shufflePosition = 0
         }
     }
 
@@ -73,7 +78,12 @@ public final class QueueManager {
         }
         let clamped = max(0, min(index, items.count - 1))
         currentIndex = clamped
-        rebuildShuffleOrder(keepingCurrentIndex: clamped)
+        if playMode == .shuffle {
+            rebuildShuffleOrder(keepingCurrentIndex: clamped)
+        } else {
+            shuffleOrder = []
+            shufflePosition = 0
+        }
         return items[clamped].track
     }
 
@@ -92,7 +102,7 @@ public final class QueueManager {
     public func jumpTo(index: Int) -> TrackRow? {
         guard items.indices.contains(index) else { return nil }
         currentIndex = index
-        if let pos = shuffleOrder.firstIndex(of: index) {
+        if playMode == .shuffle, let pos = shuffleOrder.firstIndex(of: index) {
             shufflePosition = pos
         }
         return items[index].track
@@ -117,7 +127,12 @@ public final class QueueManager {
                 currentIndex = min(cur, items.count - 1)
             }
         }
-        rebuildShuffleOrder(keepingCurrentIndex: currentIndex)
+        if playMode == .shuffle {
+            rebuildShuffleOrder(keepingCurrentIndex: currentIndex)
+        } else {
+            shuffleOrder = []
+            shufflePosition = 0
+        }
         let next = wasCurrent ? currentTrack : nil
         return (wasCurrent, next)
     }
@@ -142,6 +157,9 @@ public final class QueueManager {
         playMode = mode
         if mode == .shuffle {
             rebuildShuffleOrder(keepingCurrentIndex: currentIndex)
+        } else {
+            shuffleOrder = []
+            shufflePosition = 0
         }
     }
 
@@ -235,16 +253,23 @@ public final class QueueManager {
     }
 
     private func rebuildShuffleOrder(keepingCurrentIndex current: Int?) {
-        var indices = Array(items.indices)
-        if let current, indices.contains(current) {
-            indices.removeAll { $0 == current }
-            indices.shuffle()
-            shuffleOrder = [current] + indices
+        let count = items.count
+        guard count > 0 else {
+            shuffleOrder = []
             shufflePosition = 0
+            return
+        }
+        var indices = Array(0..<count)
+        if let current, current >= 0 && current < count {
+            // O(1) swap instead of O(N) removeAll + array concatenation
+            indices.swapAt(0, current)
+            if count > 2 {
+                indices[1..<count].shuffle()
+            }
         } else {
             indices.shuffle()
-            shuffleOrder = indices
-            shufflePosition = 0
         }
+        shuffleOrder = indices
+        shufflePosition = 0
     }
 }

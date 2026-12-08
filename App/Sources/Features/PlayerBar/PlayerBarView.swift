@@ -25,7 +25,6 @@ public struct PlayerBarView: View {
         let playback = coordinator.playback
         let queue = coordinator.queue
         let currentTrack = playback.currentTrack
-        let totalDuration = max(playback.duration, 0)
 
         HStack(spacing: 16) {
             // Left: Artwork & Track Info (click to open Immersive Player)
@@ -133,28 +132,8 @@ public struct PlayerBarView: View {
                         .frame(width: 24, height: 24)
                 }
 
-                HStack(spacing: 8) {
-                    Text(formatTime(playback.currentTime))
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                        .monospacedDigit()
-                        .frame(width: 38, alignment: .trailing)
-
-                    InteractiveSeekBar(
-                        currentTime: playback.currentTime,
-                        duration: totalDuration,
-                        isEnabled: currentTrack != nil && totalDuration > 0
-                    ) { target in
-                        playback.seek(to: target)
-                    }
-
-                    Text(formatTime(totalDuration))
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                        .monospacedDigit()
-                        .frame(width: 38, alignment: .leading)
-                }
-                .frame(maxWidth: 440)
+                PlayerBarSeekSection(playback: playback)
+                    .frame(maxWidth: 440)
             }
 
             Spacer(minLength: 8)
@@ -268,11 +247,6 @@ public struct PlayerBarView: View {
         return "speaker.wave.2.fill"
     }
 
-    private func formatTime(_ seconds: Double) -> String {
-        let total = max(0, Int(seconds.rounded()))
-        return String(format: "%d:%02d", total / 60, total % 60)
-    }
-
     private func playModeIcon(_ mode: PlayMode) -> String {
         switch mode {
         case .sequential: "arrow.right"
@@ -289,5 +263,41 @@ public struct PlayerBarView: View {
         case .shuffle: "随机播放"
         case .repeatOne: "单曲循环"
         }
+    }
+}
+
+/// Isolated subview so 4x/sec `playback.currentTime` updates ONLY re-render the seek bar & timestamps,
+/// never invalidating artwork, track labels, volume slider, or popovers.
+private struct PlayerBarSeekSection: View {
+    @Bindable var playback: PlaybackController
+
+    var body: some View {
+        let totalDuration = max(playback.duration, 0)
+        HStack(spacing: 8) {
+            Text(formatTime(playback.currentTime))
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+                .monospacedDigit()
+                .frame(width: 38, alignment: .trailing)
+
+            InteractiveSeekBar(
+                currentTime: playback.currentTime,
+                duration: totalDuration,
+                isEnabled: playback.currentTrack != nil && totalDuration > 0
+            ) { target in
+                playback.seek(to: target)
+            }
+
+            Text(formatTime(totalDuration))
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+                .monospacedDigit()
+                .frame(width: 38, alignment: .leading)
+        }
+    }
+
+    private func formatTime(_ seconds: Double) -> String {
+        let total = max(0, Int(seconds.rounded()))
+        return String(format: "%d:%02d", total / 60, total % 60)
     }
 }

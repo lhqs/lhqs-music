@@ -151,25 +151,31 @@ public struct CueView: View {
     }
 
     private func discoverCueFiles() {
-        var found: [ResolvedCueAlbum] = []
-        for root in store.scanRoots {
-            let rootURL = URL(fileURLWithPath: root.path, isDirectory: true)
-            guard let enumerator = FileManager.default.enumerator(
-                at: rootURL,
-                includingPropertiesForKeys: [.isRegularFileKey],
-                options: [.skipsHiddenFiles, .skipsPackageDescendants]
-            ) else { continue }
+        let roots = store.scanRoots
+        Task.detached(priority: .userInitiated) {
+            var found: [ResolvedCueAlbum] = []
+            for root in roots {
+                let rootURL = URL(fileURLWithPath: root.path, isDirectory: true)
+                guard let enumerator = FileManager.default.enumerator(
+                    at: rootURL,
+                    includingPropertiesForKeys: nil,
+                    options: [.skipsHiddenFiles, .skipsPackageDescendants]
+                ) else { continue }
 
-            while let fileURL = enumerator.nextObject() as? URL {
-                if fileURL.pathExtension.lowercased() == "cue",
-                   let resolved = loadCueAlbum(at: fileURL) {
-                    found.append(resolved)
+                while let fileURL = enumerator.nextObject() as? URL {
+                    if fileURL.pathExtension.lowercased() == "cue",
+                       let resolved = Self.loadCueAlbumOffMain(at: fileURL) {
+                        found.append(resolved)
+                    }
                 }
             }
-        }
-        cueAlbums = found.sorted { $0.displayTitle.localizedStandardCompare($1.displayTitle) == .orderedAscending }
-        if selectedAlbum == nil {
-            selectedAlbum = cueAlbums.first
+            let sorted = found.sorted { $0.displayTitle.localizedStandardCompare($1.displayTitle) == .orderedAscending }
+            await MainActor.run {
+                cueAlbums = sorted
+                if selectedAlbum == nil {
+                    selectedAlbum = sorted.first
+                }
+            }
         }
     }
 
@@ -179,7 +185,7 @@ public struct CueView: View {
         panel.canChooseDirectories = false
         panel.allowedContentTypes = [UTType(filenameExtension: "cue") ?? .plainText]
         if panel.runModal() == .OK, let url = panel.url,
-           let resolved = loadCueAlbum(at: url) {
+           let resolved = Self.loadCueAlbumOffMain(at: url) {
             if !cueAlbums.contains(where: { $0.id == resolved.id }) {
                 cueAlbums.insert(resolved, at: 0)
             }
@@ -187,7 +193,7 @@ public struct CueView: View {
         }
     }
 
-    private func loadCueAlbum(at cueURL: URL) -> ResolvedCueAlbum? {
+    private nonisolated static func loadCueAlbumOffMain(at cueURL: URL) -> ResolvedCueAlbum? {
         guard let data = try? Data(contentsOf: cueURL),
               let content = String(data: data, encoding: .utf8) ?? String(data: data, encoding: .gb18030),
               let sheet = CueSheetParser.parse(content) else {

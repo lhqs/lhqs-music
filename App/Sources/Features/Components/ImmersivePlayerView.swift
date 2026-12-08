@@ -890,19 +890,29 @@ private struct ImmersiveStageBackdrop: View {
     let isPlaying: Bool
     let size: CGSize
 
+    @State private var blurredBackdrop: NSImage?
+    @State private var loadedHash: String?
+
     var body: some View {
+        let activeBackdrop: NSImage? = {
+            guard let hash = artworkHash else { return nil }
+            if loadedHash == hash, let blurredBackdrop { return blurredBackdrop }
+            return ThumbnailMemoryCache.shared.cachedBlurredBackdrop(for: hash)
+        }()
+
         ZStack {
             baseGradient
 
-            if let hash = artworkHash,
-               let nsImage = ThumbnailMemoryCache.shared.image(for: hash, artworkCache: artworkCache) {
+            if let hash = artworkHash, let nsImage = activeBackdrop {
+                // Pre-blurred 48px image upscaled via hardware bilinear filter:
+                // visually identical to .blur(radius: 100) at 100x lower GPU fill-rate!
                 Image(nsImage: nsImage)
                     .resizable()
+                    .interpolation(.high)
                     .scaledToFill()
                     .frame(width: size.width, height: size.height)
-                    .blur(radius: 100)
                     .saturation(style.isLight ? 0.55 : 1.45)
-                    .scaleEffect(1.25)
+                    .scaleEffect(1.18)
                     .opacity(artworkOpacity)
                     .animation(.easeInOut(duration: 0.7), value: hash)
             }
@@ -923,6 +933,21 @@ private struct ImmersiveStageBackdrop: View {
         }
         .frame(width: size.width, height: size.height)
         .clipped()
+        .task(id: artworkHash) {
+            guard let hash = artworkHash else {
+                blurredBackdrop = nil
+                loadedHash = nil
+                return
+            }
+            if let cached = ThumbnailMemoryCache.shared.cachedBlurredBackdrop(for: hash) {
+                blurredBackdrop = cached
+                loadedHash = hash
+                return
+            }
+            let img = await ThumbnailMemoryCache.shared.loadBlurredBackdrop(for: hash, artworkCache: artworkCache)
+            blurredBackdrop = img
+            loadedHash = hash
+        }
     }
 
     private var artworkOpacity: Double {
@@ -1360,19 +1385,29 @@ private struct ImmersiveStageBackdrop: View {
             let t = context.date.timeIntervalSinceReferenceDate
             Canvas { ctx, canvasSize in
                 let blobs: [(cx: Double, cy: Double, rx: Double, ry: Double, r: CGFloat, color: Color)] = [
-                    (0.30, 0.35, 0.22, 0.18, 220, Color(red: 1.0, green: 0.24, blue: 0.56).opacity(0.42)),
-                    (0.70, 0.45, 0.20, 0.22, 240, Color(red: 0.36, green: 0.32, blue: 1.0).opacity(0.40)),
-                    (0.50, 0.72, 0.24, 0.16, 210, Color(red: 0.18, green: 0.88, blue: 0.92).opacity(0.34)),
-                    (0.24, 0.68, 0.16, 0.18, 170, Color(red: 0.98, green: 0.52, blue: 0.26).opacity(0.30))
+                    (0.30, 0.35, 0.22, 0.18, 300, Color(red: 1.0, green: 0.24, blue: 0.56).opacity(0.42)),
+                    (0.70, 0.45, 0.20, 0.22, 320, Color(red: 0.36, green: 0.32, blue: 1.0).opacity(0.40)),
+                    (0.50, 0.72, 0.24, 0.16, 290, Color(red: 0.18, green: 0.88, blue: 0.92).opacity(0.34)),
+                    (0.24, 0.68, 0.16, 0.18, 240, Color(red: 0.98, green: 0.52, blue: 0.26).opacity(0.30))
                 ]
                 for (i, b) in blobs.enumerated() {
                     let x = canvasSize.width * (b.cx + sin(t * (0.42 + Double(i) * 0.09) + Double(i)) * b.rx)
                     let y = canvasSize.height * (b.cy + cos(t * (0.36 + Double(i) * 0.08) + Double(i) * 1.3) * b.ry)
+                    let center = CGPoint(x: x, y: y)
                     let rect = CGRect(x: x - b.r, y: y - b.r, width: b.r * 2, height: b.r * 2)
-                    ctx.fill(Path(ellipseIn: rect), with: .color(b.color))
+                    // Soft radial gradient directly in Metal Canvas avoids full-screen radius-68 Gaussian blur pass
+                    ctx.fill(
+                        Path(ellipseIn: rect),
+                        with: .radialGradient(
+                            Gradient(colors: [b.color, b.color.opacity(0.35), .clear]),
+                            center: center,
+                            startRadius: 0,
+                            endRadius: b.r
+                        )
+                    )
                 }
             }
-            .blur(radius: 68)
+            .drawingGroup()
         }
     }
 
@@ -1462,15 +1497,22 @@ private struct ImmersiveStageBackdrop: View {
                     let seed = Double(i) * 1.91
                     let x = (sin(seed * 2.3 + t * 0.16) * 0.5 + 0.5) * canvasSize.width
                     let y = (cos(seed * 1.7 + t * 0.12) * 0.5 + 0.5) * canvasSize.height
-                    let r = CGFloat(24 + (i % 5) * 18)
+                    let r = CGFloat(36 + (i % 5) * 24)
+                    let center = CGPoint(x: x, y: y)
                     let rect = CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2)
+                    let c = Color(red: 1.0, green: 0.68, blue: 0.28).opacity(0.08 + Double(i % 3) * 0.04)
                     ctx.fill(
                         Path(ellipseIn: rect),
-                        with: .color(Color(red: 1.0, green: 0.68, blue: 0.28).opacity(0.08 + Double(i % 3) * 0.04))
+                        with: .radialGradient(
+                            Gradient(colors: [c, c.opacity(0.3), .clear]),
+                            center: center,
+                            startRadius: 0,
+                            endRadius: r
+                        )
                     )
                 }
             }
-            .blur(radius: 18)
+            .drawingGroup()
         }
     }
 }

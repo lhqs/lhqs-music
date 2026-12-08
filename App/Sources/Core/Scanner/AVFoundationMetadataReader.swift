@@ -16,15 +16,13 @@ public struct AVFoundationMetadataReader: MetadataReader {
     public init() {}
 
     public func readMetadata(from url: URL) async throws -> ExtractedMetadata {
-        let asset = AVURLAsset(url: url)
+        let asset = AVURLAsset(url: url, options: [AVURLAssetPreferPreciseDurationAndTimingKey: false])
 
-        let durationTime = try await asset.load(.duration)
+        let (durationTime, commonMetadata, allMetadata, tracks) = try await asset.load(
+            .duration, .commonMetadata, .metadata, .tracks
+        )
         let rawSeconds = CMTimeGetSeconds(durationTime)
         let duration = (rawSeconds.isFinite && rawSeconds > 0) ? rawSeconds : 0
-
-        let commonMetadata = try await asset.load(.commonMetadata)
-        let allMetadata = try await asset.load(.metadata)
-        let tracks = try await asset.load(.tracks)
 
         let audioTracks = tracks.filter { $0.mediaType == .audio }
         if audioTracks.isEmpty && duration <= 0 {
@@ -53,12 +51,12 @@ public struct AVFoundationMetadataReader: MetadataReader {
         var bitrate: Int?
         var channels: Int?
 
-        if let audioTrack = audioTracks.first {
-            if let rate = try? await audioTrack.load(.estimatedDataRate), rate > 0 {
+        if let audioTrack = audioTracks.first,
+           let (rate, descriptions) = try? await audioTrack.load(.estimatedDataRate, .formatDescriptions) {
+            if rate > 0 {
                 bitrate = Int(rate / 1000)
             }
-            if let descriptions = try? await audioTrack.load(.formatDescriptions),
-               let firstDesc = descriptions.first {
+            if let firstDesc = descriptions.first {
                 let subType = CMFormatDescriptionGetMediaSubType(firstDesc)
                 codec = fourCCString(subType)
                 if let asbd = CMAudioFormatDescriptionGetStreamBasicDescription(firstDesc)?.pointee {

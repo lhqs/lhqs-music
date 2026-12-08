@@ -34,6 +34,7 @@ public final class PlaybackController {
     public var onRequestPreviousTrack: (() -> Void)?
     public var onGaplessAdvanced: ((Double) -> Void)?
     public var onStateChanged: (() -> Void)?
+    public var onControlsChanged: (() -> Void)?
 
     private let engine: any AudioEngineProtocol
     private var loadGeneration: UInt64 = 0
@@ -74,13 +75,22 @@ public final class PlaybackController {
         engine.setReplayGainMultiplier(1.0)
 
         let url = URL(fileURLWithPath: track.fullPath)
+        let replayGainEnabled = isReplayGainEnabled
+
+        // Start audio engine IMMEDIATELY without blocking on ReplayGain metadata I/O!
         Task { [weak self] in
             guard let self else { return }
             do {
-                if self.isReplayGainEnabled,
-                   let db = await ReplayGainLoader.loadGainDecibels(for: url) {
-                    guard self.loadGeneration == generation else { return }
-                    self.engine.setReplayGainMultiplier(ReplayGainParser.linearMultiplier(fromDecibels: db))
+                if replayGainEnabled {
+                    Task.detached(priority: .utility) { [weak self] in
+                        if let db = await ReplayGainLoader.loadGainDecibels(for: url) {
+                            let mult = ReplayGainParser.linearMultiplier(fromDecibels: db)
+                            await MainActor.run { [weak self] in
+                                guard let self, self.loadGeneration == generation, self.isReplayGainEnabled else { return }
+                                self.engine.setReplayGainMultiplier(mult)
+                            }
+                        }
+                    }
                 }
 
                 let loadedDuration = try await self.engine.loadAndPlay(url: url, startTime: startTime)
@@ -109,13 +119,15 @@ public final class PlaybackController {
         if isReplayGainEnabled {
             let expectedId = track.id
             let url = URL(fileURLWithPath: track.fullPath)
-            Task { [weak self] in
-                guard let self else { return }
-                if let db = await ReplayGainLoader.loadGainDecibels(for: url),
-                   self.currentTrack?.id == expectedId {
-                    self.engine.setReplayGainMultiplier(ReplayGainParser.linearMultiplier(fromDecibels: db))
-                } else if self.currentTrack?.id == expectedId {
-                    self.engine.setReplayGainMultiplier(1.0)
+            Task.detached(priority: .utility) { [weak self] in
+                let db = await ReplayGainLoader.loadGainDecibels(for: url)
+                await MainActor.run { [weak self] in
+                    guard let self, self.currentTrack?.id == expectedId else { return }
+                    if let db, self.isReplayGainEnabled {
+                        self.engine.setReplayGainMultiplier(ReplayGainParser.linearMultiplier(fromDecibels: db))
+                    } else {
+                        self.engine.setReplayGainMultiplier(1.0)
+                    }
                 }
             }
         } else {
@@ -206,9 +218,14 @@ public final class PlaybackController {
 
     public func setVolume(_ value: Float) {
         let clamped = max(0, min(1, value))
+        guard abs(clamped - volume) > 0.0001 else { return }
         volume = clamped
         engine.setVolume(clamped)
-        onStateChanged?()
+        if let onControlsChanged {
+            onControlsChanged()
+        } else {
+            onStateChanged?()
+        }
     }
 
     public func nextTrack() {
@@ -245,10 +262,17 @@ public final class PlaybackController {
                 guard !Task.isCancelled, let self, self.status == .playing else { break }
                 let pos = await self.engine.currentPosition()
                 if self.status == .playing {
-                    self.currentTime = min(pos, self.duration)
+                    let clamped = min(pos, self.duration)
+                    if abs(clamped - self.currentTime) >= 0.05 {
+                        self.currentTime = clamped
+                    }
                     tickCount += 1
                     if tickCount % 20 == 0 {
-                        self.onStateChanged?()
+                        if let onControlsChanged = self.onControlsChanged {
+                            onControlsChanged()
+                        } else {
+                            self.onStateChanged?()
+                        }
                     }
                 }
             }

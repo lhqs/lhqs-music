@@ -8,6 +8,7 @@ public struct PlaylistsView: View {
     @Bindable var coordinator: PlayerCoordinator
 
     @State private var selectedPlaylistId: Int64?
+    @State private var playlistEntries: [PlaylistTrackEntry] = []
     @State private var isCreating = false
     @State private var newPlaylistName = ""
     @State private var renamingPlaylist: PlaylistSummary?
@@ -91,6 +92,13 @@ public struct PlaylistsView: View {
             if selectedPlaylistId == nil {
                 selectedPlaylistId = store.playlists.first?.id
             }
+            reloadSelectedPlaylist()
+        }
+        .onChange(of: selectedPlaylistId) { _, _ in
+            reloadSelectedPlaylist()
+        }
+        .onChange(of: store.dataVersion) { _, _ in
+            reloadSelectedPlaylist()
         }
         .alert("新建播放列表", isPresented: $isCreating) {
             TextField("列表名称", text: $newPlaylistName)
@@ -119,7 +127,7 @@ public struct PlaylistsView: View {
     private var playlistDetail: some View {
         if let pid = selectedPlaylistId,
            let summary = store.playlists.first(where: { $0.id == pid }) {
-            let entries = store.tracks(inPlaylist: pid)
+            let entries = playlistEntries
             let tracks = entries.map(\.track)
             VStack(spacing: 0) {
                 HStack {
@@ -204,6 +212,14 @@ public struct PlaylistsView: View {
         } else {
             ContentUnavailableView("选择或创建一个播放列表", systemImage: "music.note.list")
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+
+    private func reloadSelectedPlaylist() {
+        if let pid = selectedPlaylistId {
+            playlistEntries = store.tracks(inPlaylist: pid)
+        } else {
+            playlistEntries = []
         }
     }
 

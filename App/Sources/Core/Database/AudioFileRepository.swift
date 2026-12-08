@@ -10,16 +10,55 @@ public struct AudioFileRepository: Sendable {
 
     @discardableResult
     public func upsert(_ file: AudioFileRecord) throws -> AudioFileRecord {
-        try db.writer.write { db in
+        defer { db.invalidateTrackCache() }
+        return try db.writer.write { db in
             try upsertInDatabase(file, db: db)
         }
     }
 
     public func upsertBatch(_ files: [AudioFileRecord]) throws {
         guard !files.isEmpty else { return }
+        defer { db.invalidateTrackCache() }
         try db.writer.write { db in
+            let sql = """
+                INSERT INTO audio_files (
+                    scan_root_id, track_id, relative_path, file_resource_id,
+                    file_size, modified_at, extension, codec,
+                    sample_rate, bit_depth, bitrate, channels,
+                    status, error_message
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(scan_root_id, relative_path) DO UPDATE SET
+                    track_id = COALESCE(excluded.track_id, audio_files.track_id),
+                    file_resource_id = excluded.file_resource_id,
+                    file_size = excluded.file_size,
+                    modified_at = excluded.modified_at,
+                    extension = excluded.extension,
+                    codec = excluded.codec,
+                    sample_rate = excluded.sample_rate,
+                    bit_depth = excluded.bit_depth,
+                    bitrate = excluded.bitrate,
+                    channels = excluded.channels,
+                    status = excluded.status,
+                    error_message = excluded.error_message
+                """
+            let stmt = try db.makeStatement(sql: sql)
             for file in files {
-                _ = try upsertInDatabase(file, db: db)
+                try stmt.execute(arguments: [
+                    file.scanRootId,
+                    file.trackId,
+                    file.relativePath,
+                    file.fileResourceId,
+                    file.fileSize,
+                    file.modifiedAt,
+                    file.fileExtension,
+                    file.codec,
+                    file.sampleRate,
+                    file.bitDepth,
+                    file.bitrate,
+                    file.channels,
+                    file.status.rawValue,
+                    file.errorMessage
+                ])
             }
         }
     }
@@ -82,6 +121,7 @@ public struct AudioFileRepository: Sendable {
 
     public func markMissing(ids: [Int64]) throws {
         guard !ids.isEmpty else { return }
+        defer { db.invalidateTrackCache() }
         try db.writer.write { db in
             _ = try AudioFileRecord
                 .filter(ids.contains(Column("id")))
@@ -90,6 +130,7 @@ public struct AudioFileRepository: Sendable {
     }
 
     public func deleteByRoot(scanRootId: Int64) throws {
+        defer { db.invalidateTrackCache() }
         try db.writer.write { db in
             _ = try AudioFileRecord
                 .filter(Column("scan_root_id") == scanRootId)

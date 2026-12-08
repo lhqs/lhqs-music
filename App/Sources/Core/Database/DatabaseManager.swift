@@ -1,23 +1,46 @@
 import Foundation
 import GRDB
+import os
 
 public final class DatabaseManager: Sendable {
     public let writer: any DatabaseWriter
+    private static let latestSchemaVersion = 3
+
+    private struct CacheState {
+        var revision: UInt64 = 1
+        var snapshot: TrackLibrarySnapshot?
+    }
+
+    private let cacheState = OSAllocatedUnfairLock(initialState: CacheState())
 
     public init(databaseURL: URL) throws {
         var config = Configuration()
         config.prepareDatabase { db in
             try db.execute(sql: "PRAGMA foreign_keys = ON")
+            try db.execute(sql: "PRAGMA temp_store = MEMORY")
+            try db.execute(sql: "PRAGMA cache_size = -64000")
+            try db.execute(sql: "PRAGMA mmap_size = 268435456")
+            if !db.configuration.readonly {
+                try db.execute(sql: "PRAGMA synchronous = NORMAL")
+            }
         }
         let pool = try DatabasePool(path: databaseURL.path, configuration: config)
         self.writer = pool
-        try Self.migrator.migrate(pool)
+
+        let currentVersion = try pool.read { db in
+            try Int.fetchOne(db, sql: "PRAGMA user_version") ?? 0
+        }
+        if currentVersion < Self.latestSchemaVersion {
+            try Self.migrator.migrate(pool)
+        }
     }
 
     public init(inMemory: Bool = true) throws {
         var config = Configuration()
         config.prepareDatabase { db in
             try db.execute(sql: "PRAGMA foreign_keys = ON")
+            try db.execute(sql: "PRAGMA temp_store = MEMORY")
+            try db.execute(sql: "PRAGMA cache_size = -32000")
         }
         let queue = try DatabaseQueue(configuration: config)
         self.writer = queue
@@ -27,6 +50,34 @@ public final class DatabaseManager: Sendable {
     public static func makeDefault() throws -> DatabaseManager {
         let dbURL = try AppPaths.databaseURL()
         return try DatabaseManager(databaseURL: dbURL)
+    }
+
+    public func currentTrackCacheRevision() -> UInt64 {
+        cacheState.withLock { $0.revision }
+    }
+
+    public func invalidateTrackCache() {
+        cacheState.withLock { state in
+            state.revision &+= 1
+            state.snapshot = nil
+        }
+    }
+
+    public func cachedTrackSnapshot() -> TrackLibrarySnapshot? {
+        cacheState.withLock { state in
+            guard let snap = state.snapshot, snap.revision == state.revision else {
+                return nil
+            }
+            return snap
+        }
+    }
+
+    public func storeTrackSnapshot(_ snapshot: TrackLibrarySnapshot) {
+        cacheState.withLock { state in
+            if snapshot.revision == state.revision {
+                state.snapshot = snapshot
+            }
+        }
     }
 
     public static var migrator: DatabaseMigrator {
@@ -121,6 +172,17 @@ public final class DatabaseManager: Sendable {
 
                 CREATE INDEX idx_playlist_items_order ON playlist_items(playlist_id, position);
                 CREATE INDEX idx_play_history_played_at ON play_history(played_at DESC);
+                """)
+        }
+
+        migrator.registerMigration("v3") { db in
+            try db.execute(sql: """
+                CREATE INDEX IF NOT EXISTS idx_tracks_date_added ON tracks(date_added DESC, id DESC);
+                CREATE INDEX IF NOT EXISTS idx_tracks_sort_title ON tracks(sort_title, id);
+                CREATE INDEX IF NOT EXISTS idx_tracks_artist ON tracks(artist);
+                CREATE INDEX IF NOT EXISTS idx_audio_files_ok_cover
+                    ON audio_files(track_id, status, scan_root_id, relative_path, extension, sample_rate);
+                PRAGMA user_version = 3;
                 """)
         }
 

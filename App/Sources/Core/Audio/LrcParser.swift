@@ -1,5 +1,6 @@
 import AVFoundation
 import Foundation
+import os
 
 public struct LyricLine: Identifiable, Equatable, Sendable {
     public let id: Int
@@ -22,17 +23,28 @@ public struct ParsedLyrics: Equatable, Sendable {
         self.isSynced = isSynced
     }
 
+    /// O(log N) binary search for the active lyric line at `currentTime`.
     public func activeLineIndex(at currentTime: Double) -> Int? {
         guard isSynced, !lines.isEmpty else { return nil }
-        var active: Int?
-        for (idx, line) in lines.enumerated() {
-            if let t = line.time, t <= currentTime + 0.15 {
-                active = idx
-            } else if let t = line.time, t > currentTime + 0.15 {
-                break
+        let threshold = currentTime + 0.15
+        var lo = 0
+        var hi = lines.count - 1
+        var result: Int? = nil
+
+        while lo <= hi {
+            let mid = (lo + hi) >> 1
+            if let t = lines[mid].time {
+                if t <= threshold {
+                    result = mid
+                    lo = mid + 1
+                } else {
+                    hi = mid - 1
+                }
+            } else {
+                hi = mid - 1
             }
         }
-        return active
+        return result
     }
 }
 
@@ -122,26 +134,44 @@ public enum LrcParser {
 }
 
 public enum LyricsLoader {
+    private static let cache = OSAllocatedUnfairLock(initialState: [String: ParsedLyrics?]())
+    private static let maxCacheEntries = 256
+
     public static func loadLyrics(for trackURL: URL) async -> ParsedLyrics? {
-        let lrcURL = trackURL.deletingPathExtension().appendingPathExtension("lrc")
-        if FileManager.default.fileExists(atPath: lrcURL.path),
-           let content = readTextFile(at: lrcURL) {
-            let parsed = LrcParser.parse(content)
-            if !parsed.lines.isEmpty {
-                return parsed
-            }
+        let key = trackURL.path
+        if let cached = cache.withLock({ $0[key] }) {
+            return cached
         }
 
-        // Fallback: embedded lyrics in audio metadata
-        let asset = AVURLAsset(url: trackURL)
-        if let rawLyrics = try? await asset.load(.lyrics),
-           !rawLyrics.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            let parsed = LrcParser.parse(rawLyrics)
-            if !parsed.lines.isEmpty {
-                return parsed
+        let loaded = await Task.detached(priority: .userInitiated) { () -> ParsedLyrics? in
+            let lrcURL = trackURL.deletingPathExtension().appendingPathExtension("lrc")
+            if FileManager.default.fileExists(atPath: lrcURL.path),
+               let content = readTextFile(at: lrcURL) {
+                let parsed = LrcParser.parse(content)
+                if !parsed.lines.isEmpty {
+                    return parsed
+                }
             }
+
+            // Fallback: embedded lyrics in audio metadata
+            let asset = AVURLAsset(url: trackURL, options: [AVURLAssetPreferPreciseDurationAndTimingKey: false])
+            if let rawLyrics = try? await asset.load(.lyrics),
+               !rawLyrics.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                let parsed = LrcParser.parse(rawLyrics)
+                if !parsed.lines.isEmpty {
+                    return parsed
+                }
+            }
+            return nil
+        }.value
+
+        cache.withLock { dict in
+            if dict.count >= maxCacheEntries {
+                dict.removeAll(keepingCapacity: true)
+            }
+            dict[key] = loaded
         }
-        return nil
+        return loaded
     }
 
     private static func readTextFile(at url: URL) -> String? {

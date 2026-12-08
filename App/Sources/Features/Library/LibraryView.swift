@@ -94,7 +94,7 @@ public struct LibraryView: View {
                             Button {
                                 if isCurrent {
                                     coordinator.playback.togglePlayPause()
-                                } else if let index = store.trackRows.firstIndex(where: { $0.id == row.id }) {
+                                } else if let index = store.indexOfTrack(id: row.id) {
                                     coordinator.playAll(store.trackRows, startingAt: index)
                                 }
                             } label: {
@@ -153,7 +153,7 @@ public struct LibraryView: View {
                 }
                 .contextMenu(forSelectionType: TrackRow.ID.self) { ids in
                     if let firstId = ids.first,
-                       let index = store.trackRows.firstIndex(where: { $0.id == firstId }) {
+                       let index = store.indexOfTrack(id: firstId) {
                         let row = store.trackRows[index]
                         Button("播放") {
                             coordinator.playAll(store.trackRows, startingAt: index)
@@ -180,7 +180,7 @@ public struct LibraryView: View {
                     }
                 } primaryAction: { ids in
                     if let firstId = ids.first,
-                       let index = store.trackRows.firstIndex(where: { $0.id == firstId }) {
+                       let index = store.indexOfTrack(id: firstId) {
                         coordinator.playAll(store.trackRows, startingAt: index)
                     }
                 }

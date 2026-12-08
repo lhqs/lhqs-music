@@ -10,7 +10,8 @@ public struct ScanRootRepository: Sendable {
 
     @discardableResult
     public func upsert(path: String, bookmarkData: Data? = nil) throws -> ScanRootRecord {
-        try db.writer.write { db in
+        defer { db.invalidateTrackCache() }
+        return try db.writer.write { db in
             if var existing = try ScanRootRecord
                 .filter(Column("path") == path)
                 .fetchOne(db) {
@@ -60,6 +61,7 @@ public struct ScanRootRepository: Sendable {
     }
 
     public func delete(id: Int64) throws {
+        defer { db.invalidateTrackCache() }
         try db.writer.write { db in
             _ = try ScanRootRecord.deleteOne(db, key: id)
         }

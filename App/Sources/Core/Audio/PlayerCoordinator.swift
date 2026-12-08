@@ -11,6 +11,8 @@ public final class PlayerCoordinator {
     private let trackRepo: TrackRepository?
     public var onHistoryRecorded: (() -> Void)?
 
+    private var isQueueDirty = true
+
     public init(
         playback: PlaybackController = PlaybackController(),
         queue: QueueManager = QueueManager(),
@@ -36,6 +38,9 @@ public final class PlayerCoordinator {
         playback.onStateChanged = { [weak self] in
             self?.saveState()
         }
+        playback.onControlsChanged = { [weak self] in
+            self?.saveState()
+        }
     }
 
     public func restoreLastState() {
@@ -48,14 +53,15 @@ public final class PlayerCoordinator {
               let trackIds = try? JSONDecoder().decode([Int64].self, from: queueData),
               !trackIds.isEmpty else {
             queue.setPlayMode(saved.playMode)
+            isQueueDirty = false
             return
         }
 
-        let allRows = (try? trackRepo.fetchTrackRows()) ?? []
-        let rowById = Dictionary(uniqueKeysWithValues: allRows.map { ($0.id, $0) })
-        let restoredTracks = trackIds.compactMap { rowById[$0] }
+        // Fetch ONLY the track IDs in the saved queue instead of scanning all 10k+ tracks!
+        let restoredTracks = (try? trackRepo.fetchTrackRows(ids: trackIds)) ?? []
         guard !restoredTracks.isEmpty else {
             queue.setPlayMode(saved.playMode)
+            isQueueDirty = false
             return
         }
 
@@ -77,6 +83,7 @@ public final class PlayerCoordinator {
             playMode: saved.playMode,
             shuffleOrder: restoredShuffle
         )
+        isQueueDirty = false
 
         if let currentTrack = queue.currentTrack {
             playback.restorePaused(
@@ -89,13 +96,26 @@ public final class PlayerCoordinator {
 
     public func saveState() {
         guard let stateRepo else { return }
-        let trackIds = queue.items.map(\.track.id)
-        let queueJson = (try? String(data: JSONEncoder().encode(trackIds), encoding: .utf8)) ?? "[]"
-        let shuffleJson = (try? String(data: JSONEncoder().encode(queue.currentShuffleOrder), encoding: .utf8))
+
+        let currentTrackId = playback.currentTrack?.id ?? queue.currentTrack?.id
+        if !isQueueDirty {
+            try? stateRepo.saveProgressAndControls(
+                currentTrackId: currentTrackId,
+                positionSeconds: playback.currentTime,
+                volume: Double(playback.volume),
+                playMode: queue.playMode
+            )
+            return
+        }
+
+        let queueJson = Self.encodeInt64Array(queue.items.map(\.track.id))
+        let shuffleJson: String? = (queue.playMode == .shuffle)
+            ? Self.encodeIntArray(queue.currentShuffleOrder)
+            : nil
 
         let record = PlaybackStateRecord(
             id: 1,
-            currentTrackId: playback.currentTrack?.id ?? queue.currentTrack?.id,
+            currentTrackId: currentTrackId,
             positionSeconds: playback.currentTime,
             volume: Double(playback.volume),
             playMode: queue.playMode,
@@ -104,22 +124,29 @@ public final class PlayerCoordinator {
             updatedAt: Date()
         )
         try? stateRepo.save(record)
+        isQueueDirty = false
     }
 
     public func cyclePlayMode() {
+        let prevMode = queue.playMode
         queue.cyclePlayMode()
+        if prevMode == .shuffle || queue.playMode == .shuffle {
+            isQueueDirty = true
+        }
         playback.preScheduleNextTrack(queue.peekNextTrack(isAutoAdvance: true))
         saveState()
     }
 
     public func playAll(_ tracks: [TrackRow], startingAt index: Int = 0) {
         guard let track = queue.replaceQueue(with: tracks, startAt: index) else { return }
+        isQueueDirty = true
         startPlayback(track)
     }
 
     public func enqueue(_ track: TrackRow) {
         let wasEmpty = queue.items.isEmpty
         queue.enqueue(track)
+        isQueueDirty = true
         if wasEmpty, let first = queue.currentTrack {
             startPlayback(first)
         } else {
@@ -148,6 +175,7 @@ public final class PlayerCoordinator {
 
     public func removeFromQueue(at index: Int) {
         let result = queue.remove(at: index)
+        isQueueDirty = true
         if result.removedCurrent {
             if let next = result.nextTrack {
                 startPlayback(next)
@@ -162,6 +190,7 @@ public final class PlayerCoordinator {
 
     public func clearQueue() {
         queue.clear()
+        isQueueDirty = true
         playback.stop()
         saveState()
     }
@@ -179,8 +208,13 @@ public final class PlayerCoordinator {
         let upcoming = queue.peekNextTrack(isAutoAdvance: true)
         playback.play(track: track, nextTrack: upcoming)
         if let historyRepo {
-            try? historyRepo.recordPlay(trackId: track.id)
-            onHistoryRecorded?()
+            let trackId = track.id
+            Task.detached(priority: .utility) { [weak self] in
+                try? historyRepo.recordPlay(trackId: trackId)
+                await MainActor.run { [weak self] in
+                    self?.onHistoryRecorded?()
+                }
+            }
         }
         saveState()
     }
@@ -190,9 +224,38 @@ public final class PlayerCoordinator {
         let upcoming = queue.peekNextTrack(isAutoAdvance: true)
         playback.applyGaplessTransition(to: track, duration: duration, nextTrack: upcoming)
         if let historyRepo {
-            try? historyRepo.recordPlay(trackId: track.id)
-            onHistoryRecorded?()
+            let trackId = track.id
+            Task.detached(priority: .utility) { [weak self] in
+                try? historyRepo.recordPlay(trackId: trackId)
+                await MainActor.run { [weak self] in
+                    self?.onHistoryRecorded?()
+                }
+            }
         }
         saveState()
+    }
+
+    private static func encodeInt64Array(_ values: [Int64]) -> String {
+        guard !values.isEmpty else { return "[]" }
+        var out = "["
+        out.reserveCapacity(values.count * 6 + 2)
+        for (i, v) in values.enumerated() {
+            if i > 0 { out.append(",") }
+            out.append(String(v))
+        }
+        out.append("]")
+        return out
+    }
+
+    private static func encodeIntArray(_ values: [Int]) -> String {
+        guard !values.isEmpty else { return "[]" }
+        var out = "["
+        out.reserveCapacity(values.count * 6 + 2)
+        for (i, v) in values.enumerated() {
+            if i > 0 { out.append(",") }
+            out.append(String(v))
+        }
+        out.append("]")
+        return out
     }
 }
