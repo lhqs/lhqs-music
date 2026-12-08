@@ -1,4 +1,4 @@
-.PHONY: help build test perf icon app dmg run spike clean
+.PHONY: help build test perf icon app dmg run run-release spike clean
 
 UNIT_TESTS := DatabaseRepositoryTests|LibraryQueryTests|PlaybackControllerTests|QueueManagerTests|ScannerAndNormalizerTests|IncrementalScanTests|PlaylistAndHistoryTests|PinyinAndStatePersistenceTests|LrcParserTests|Stage3AudioEnhancementsTests|Stage4AdvancedFeaturesTests
 
@@ -11,9 +11,10 @@ help:
 	@echo "  make test    - Run all 25 functional unit tests"
 	@echo "  make perf    - Run 10k-track & real-library performance baseline tests"
 	@echo "  make icon    - Regenerate App/Resources/AppIcon.icns"
-	@echo "  make app     - Build release and package dist/lhqs-music.app"
-	@echo "  make dmg     - Package dist/lhqs-music.app into dist/lhqs-music.dmg"
-	@echo "  make run     - Open dist/lhqs-music.app"
+	@echo "  make app         - Build release and package dist/lhqs-music.app"
+	@echo "  make dmg         - Package dist/lhqs-music.app into dist/lhqs-music.dmg"
+	@echo "  make run         - Fast debug build, package, and open dist/lhqs-music.app"
+	@echo "  make run-release - Release build, package, and open dist/lhqs-music.app"
 	@echo "  make spike   - Build Tools/SpikeCLI"
 	@echo "  make clean   - Remove build and dist artifacts"
 
@@ -35,7 +36,11 @@ app:
 dmg: app
 	./scripts/package-dmg.sh
 
-run: app
+run:
+	BUILD_CONFIG=debug ./scripts/package-app.sh
+	open dist/lhqs-music.app
+
+run-release: app
 	open dist/lhqs-music.app
 
 spike:

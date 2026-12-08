@@ -10,13 +10,22 @@ CONTENTS_DIR="$APP_BUNDLE/Contents"
 MACOS_DIR="$CONTENTS_DIR/MacOS"
 RESOURCES_DIR="$CONTENTS_DIR/Resources"
 
-echo "==> Building $APP_NAME (release)..."
-cd "$APP_PKG_DIR"
-swift build -c release
+BUILD_CONFIG="${BUILD_CONFIG:-release}"
 
-BIN_PATH="$APP_PKG_DIR/.build/release/$APP_NAME"
+if [[ "$BUILD_CONFIG" == "debug" ]]; then
+    echo "==> Building $APP_NAME (debug)..."
+    cd "$APP_PKG_DIR"
+    swift build
+    BIN_PATH="$APP_PKG_DIR/.build/debug/$APP_NAME"
+else
+    echo "==> Building $APP_NAME (release)..."
+    cd "$APP_PKG_DIR"
+    swift build -c release
+    BIN_PATH="$APP_PKG_DIR/.build/release/$APP_NAME"
+fi
+
 if [[ ! -f "$BIN_PATH" ]]; then
-    echo "Error: Release binary not found at $BIN_PATH" >&2
+    echo "Error: Binary not found at $BIN_PATH" >&2
     exit 1
 fi
 

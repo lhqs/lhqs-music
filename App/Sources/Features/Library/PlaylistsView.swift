@@ -48,7 +48,25 @@ public struct PlaylistsView: View {
 
                 Divider()
 
-                if store.playlists.isEmpty {
+                if store.playlists.isEmpty && store.isSecondaryLoading {
+                    SkeletonContainer {
+                        VStack(spacing: 8) {
+                            ForEach(0..<6, id: \.self) { index in
+                                HStack(spacing: 10) {
+                                    SkeletonBlock(width: 18, height: 18, cornerRadius: 4)
+                                    SkeletonBlock(width: index.isMultiple(of: 2) ? 120 : 90, height: 12, cornerRadius: 4)
+                                    Spacer()
+                                    SkeletonBlock(width: 24, height: 10, cornerRadius: 3)
+                                }
+                                .padding(.horizontal, 14)
+                                .padding(.vertical, 6)
+                            }
+                            Spacer()
+                        }
+                        .padding(.top, 10)
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else if store.playlists.isEmpty {
                     ContentUnavailableView(
                         "暂无播放列表",
                         systemImage: "music.note.list",

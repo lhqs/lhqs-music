@@ -18,6 +18,8 @@ public final class LibraryStore {
     public private(set) var recentPlays: [PlayHistoryEntry] = []
     public private(set) var trackCount: Int = 0
     public private(set) var issueCount: Int = 0
+    public private(set) var isInitialLoading: Bool = true
+    public private(set) var isSecondaryLoading: Bool = true
     public private(set) var isScanning: Bool = false
     public private(set) var scanProgress: ScanProgress?
     public private(set) var lastError: String?
@@ -100,6 +102,7 @@ public final class LibraryStore {
                     self.trackCount = count
                     self.albumTracksCache.removeAll(keepingCapacity: true)
                     self.artistTracksCache.removeAll(keepingCapacity: true)
+                    self.isInitialLoading = false
                 }
 
                 if Task.isCancelled { return }
@@ -124,6 +127,7 @@ public final class LibraryStore {
                     self.playlists = playlists
                     self.recentPlays = recent
                     self.dataVersion &+= 1
+                    self.isSecondaryLoading = false
 
                     if startInitialScanIfNeeded {
                         if self.directoryWatcher == nil {
@@ -145,6 +149,8 @@ public final class LibraryStore {
             } catch {
                 await MainActor.run { [weak self] in
                     self?.lastError = error.localizedDescription
+                    self?.isInitialLoading = false
+                    self?.isSecondaryLoading = false
                 }
             }
         }

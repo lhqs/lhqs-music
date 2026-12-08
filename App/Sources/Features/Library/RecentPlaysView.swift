@@ -28,7 +28,9 @@ public struct RecentPlaysView: View {
 
             Divider()
 
-            if store.recentPlays.isEmpty {
+            if store.recentPlays.isEmpty && store.isSecondaryLoading {
+                TrackListSkeletonView()
+            } else if store.recentPlays.isEmpty {
                 ContentUnavailableView(
                     "暂无播放记录",
                     systemImage: "clock",

@@ -14,7 +14,9 @@ public struct ArtistsView: View {
 
     public var body: some View {
         Group {
-            if store.artists.isEmpty {
+            if store.artists.isEmpty && (store.isSecondaryLoading || store.isScanning) {
+                SplitListSkeletonView(showAvatar: true)
+            } else if store.artists.isEmpty {
                 ContentUnavailableView(
                     "暂无艺术家",
                     systemImage: "music.mic",
@@ -51,6 +53,11 @@ public struct ArtistsView: View {
         .onAppear {
             if selectedArtist == nil {
                 selectedArtist = store.artists.first
+            }
+        }
+        .onChange(of: store.artists) { _, newArtists in
+            if selectedArtist == nil {
+                selectedArtist = newArtists.first
             }
         }
         .sheet(item: $inspectingTrack) { track in

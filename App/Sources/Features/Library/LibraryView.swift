@@ -21,7 +21,9 @@ public struct LibraryView: View {
             searchBar
             Divider()
 
-            if store.trackRows.isEmpty {
+            if store.trackRows.isEmpty && (store.isInitialLoading || (store.isScanning && store.searchQuery.isEmpty)) {
+                TrackTableSkeletonView()
+            } else if store.trackRows.isEmpty {
                 ContentUnavailableView(
                     store.searchQuery.isEmpty ? "暂无歌曲" : "未找到匹配的歌曲",
                     systemImage: store.searchQuery.isEmpty ? "music.note" : "magnifyingglass",

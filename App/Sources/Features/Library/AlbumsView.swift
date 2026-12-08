@@ -20,6 +20,8 @@ public struct AlbumsView: View {
         Group {
             if let album = selectedAlbum {
                 albumDetailView(album)
+            } else if store.albums.isEmpty && (store.isSecondaryLoading || store.isScanning) {
+                AlbumsGridSkeletonView()
             } else if store.albums.isEmpty {
                 ContentUnavailableView(
                     "暂无专辑",

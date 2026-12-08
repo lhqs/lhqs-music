@@ -11,7 +11,9 @@ public struct IssuesView: View {
 
     public var body: some View {
         Group {
-            if store.issueRows.isEmpty {
+            if store.issueRows.isEmpty && store.isSecondaryLoading {
+                IssuesTableSkeletonView()
+            } else if store.issueRows.isEmpty {
                 ContentUnavailableView(
                     "没有异常或未支持的文件",
                     systemImage: "checkmark.circle",

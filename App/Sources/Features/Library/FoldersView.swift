@@ -14,7 +14,9 @@ public struct FoldersView: View {
 
     public var body: some View {
         Group {
-            if store.folderNodes.isEmpty {
+            if store.folderNodes.isEmpty && (store.isSecondaryLoading || store.isScanning) {
+                SplitListSkeletonView(showAvatar: false)
+            } else if store.folderNodes.isEmpty {
                 ContentUnavailableView(
                     "暂无文件夹",
                     systemImage: "folder",
@@ -38,6 +40,11 @@ public struct FoldersView: View {
         .onAppear {
             if selectedNode == nil {
                 selectedNode = store.folderNodes.first
+            }
+        }
+        .onChange(of: store.folderNodes) { _, newNodes in
+            if selectedNode == nil {
+                selectedNode = newNodes.first
             }
         }
         .sheet(item: $inspectingTrack) { track in
