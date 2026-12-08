@@ -6,6 +6,7 @@ public struct SettingsView: View {
     @Bindable var store: LibraryStore
     @Bindable var coordinator: PlayerCoordinator
     @State private var dedupeMessage: String?
+    @AppStorage("mainAppSkin") private var skinRaw: String = MainAppSkin.system.rawValue
 
     public init(store: LibraryStore, coordinator: PlayerCoordinator) {
         self.store = store
@@ -17,6 +18,14 @@ public struct SettingsView: View {
             Section("音乐库统计") {
                 LabeledContent("已入库歌曲", value: "\(store.trackCount) 首")
                 LabeledContent("异常 / 未支持文件", value: "\(store.issueCount) 个")
+            }
+
+            Section("界面外观") {
+                Picker("主页皮肤", selection: $skinRaw) {
+                    ForEach(MainAppSkin.allCases) { skin in
+                        Text(skin.rawValue).tag(skin.rawValue)
+                    }
+                }
             }
 
             Section("播放体验") {

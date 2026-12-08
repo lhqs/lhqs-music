@@ -269,3 +269,145 @@ public struct TrackListRow: View {
         }
     }
 }
+
+public enum MainAppSkin: String, CaseIterable, Identifiable, Sendable {
+    case system = "跟随系统"
+    case pureLight = "极简纯白"
+    case midnightSlate = "静谧深灰"
+    case warmEspresso = "复古暖棕"
+    case forestMint = "森系薄荷"
+    case twilightViolet = "暮色紫韵"
+
+    public var id: String { rawValue }
+
+    public var subtitle: String {
+        switch self {
+        case .system: "自动匹配 macOS 浅色/深色外观"
+        case .pureLight: "明亮通透 · 靛蓝点缀"
+        case .midnightSlate: "深邃石墨 · 冰蓝高光"
+        case .warmEspresso: "暖棕黑胶 · 香槟金点缀"
+        case .forestMint: "淡雅森系 · 翡翠绿点缀"
+        case .twilightViolet: "暮色暗夜 · 薰衣草紫"
+        }
+    }
+
+    public var accentColor: Color {
+        switch self {
+        case .system: .accentColor
+        case .pureLight: Color(red: 0.23, green: 0.36, blue: 0.86)
+        case .midnightSlate: Color(red: 0.36, green: 0.62, blue: 1.00)
+        case .warmEspresso: Color(red: 0.90, green: 0.66, blue: 0.32)
+        case .forestMint: Color(red: 0.07, green: 0.52, blue: 0.39)
+        case .twilightViolet: Color(red: 0.65, green: 0.55, blue: 0.98)
+        }
+    }
+
+    public var swatchColors: [Color] {
+        switch self {
+        case .system: [Color(nsColor: .windowBackgroundColor), .accentColor]
+        case .pureLight: [Color(red: 0.98, green: 0.98, blue: 0.99), Color(red: 0.23, green: 0.36, blue: 0.86)]
+        case .midnightSlate: [Color(red: 0.09, green: 0.10, blue: 0.13), Color(red: 0.36, green: 0.62, blue: 1.00)]
+        case .warmEspresso: [Color(red: 0.11, green: 0.09, blue: 0.08), Color(red: 0.90, green: 0.66, blue: 0.32)]
+        case .forestMint: [Color(red: 0.94, green: 0.97, blue: 0.95), Color(red: 0.07, green: 0.52, blue: 0.39)]
+        case .twilightViolet: [Color(red: 0.10, green: 0.08, blue: 0.14), Color(red: 0.65, green: 0.55, blue: 0.98)]
+        }
+    }
+
+    public var backgroundTint: Color {
+        switch self {
+        case .system: .clear
+        case .pureLight: Color(red: 0.97, green: 0.98, blue: 1.00).opacity(0.35)
+        case .midnightSlate: Color(red: 0.08, green: 0.10, blue: 0.16).opacity(0.35)
+        case .warmEspresso: Color(red: 0.18, green: 0.12, blue: 0.08).opacity(0.30)
+        case .forestMint: Color(red: 0.88, green: 0.96, blue: 0.92).opacity(0.45)
+        case .twilightViolet: Color(red: 0.14, green: 0.09, blue: 0.22).opacity(0.35)
+        }
+    }
+
+    public var colorScheme: ColorScheme? {
+        switch self {
+        case .system: nil
+        case .pureLight, .forestMint: .light
+        case .midnightSlate, .warmEspresso, .twilightViolet: .dark
+        }
+    }
+
+    @MainActor
+    public func applyWindowAppearance() {
+        let appearance: NSAppearance? = switch self {
+        case .system: nil
+        case .pureLight, .forestMint: NSAppearance(named: .aqua)
+        case .midnightSlate, .warmEspresso, .twilightViolet: NSAppearance(named: .darkAqua)
+        }
+        NSApp.appearance = appearance
+        for window in NSApp.windows {
+            window.appearance = appearance
+        }
+    }
+}
+
+public struct MainSkinPickerPopover: View {
+    @Binding var selectedSkin: MainAppSkin
+
+    public init(selectedSkin: Binding<MainAppSkin>) {
+        self._selectedSkin = selectedSkin
+    }
+
+    public var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("主页皮肤")
+                .font(.headline)
+                .padding(.horizontal, 4)
+
+            ForEach(MainAppSkin.allCases) { skin in
+                let isSelected = (skin == selectedSkin)
+                Button {
+                    selectedSkin = skin
+                } label: {
+                    HStack(spacing: 12) {
+                        ZStack {
+                            Circle()
+                                .fill(
+                                    LinearGradient(
+                                        colors: skin.swatchColors,
+                                        startPoint: .topLeading,
+                                        endPoint: .bottomTrailing
+                                    )
+                                )
+                                .frame(width: 26, height: 26)
+                            Circle()
+                                .strokeBorder(Color.primary.opacity(0.18), lineWidth: 0.6)
+                                .frame(width: 26, height: 26)
+                        }
+
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(skin.rawValue)
+                                .font(.callout)
+                                .fontWeight(isSelected ? .semibold : .regular)
+                            Text(skin.subtitle)
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                        }
+
+                        Spacer()
+
+                        if isSelected {
+                            Image(systemName: "checkmark.circle.fill")
+                                .foregroundStyle(skin.accentColor)
+                        }
+                    }
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .background(
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .fill(isSelected ? skin.accentColor.opacity(0.12) : Color.clear)
+                    )
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(14)
+        .frame(width: 280)
+    }
+}

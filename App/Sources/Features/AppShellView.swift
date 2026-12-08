@@ -30,10 +30,17 @@ public enum SidebarItem: String, Hashable, CaseIterable, Identifiable {
 }
 
 public struct AppShellView: View {
+    @Environment(\.colorScheme) private var systemColorScheme
     @State private var selectedItem: SidebarItem? = .allTracks
     @State private var store: LibraryStore
     @State private var coordinator: PlayerCoordinator
     @State private var showImmersivePlayer = false
+    @State private var showSkinPicker = false
+    @AppStorage("mainAppSkin") private var skinRaw: String = MainAppSkin.system.rawValue
+
+    private var skin: MainAppSkin {
+        MainAppSkin(rawValue: skinRaw) ?? .system
+    }
 
     public init(store: LibraryStore, coordinator: PlayerCoordinator = PlayerCoordinator()) {
         _store = State(initialValue: store)
@@ -98,28 +105,49 @@ public struct AppShellView: View {
                 .navigationSplitViewColumnWidth(min: 190, ideal: 215, max: 260)
                 .navigationTitle("lhqs-music")
             } detail: {
-                switch selectedItem ?? .allTracks {
-                case .allTracks:
-                    LibraryView(store: store, coordinator: coordinator)
-                case .albums:
-                    AlbumsView(store: store, coordinator: coordinator)
-                case .artists:
-                    ArtistsView(store: store, coordinator: coordinator)
-                case .folders:
-                    FoldersView(store: store, coordinator: coordinator)
-                case .playlists:
-                    PlaylistsView(store: store, coordinator: coordinator)
-                case .recent:
-                    RecentPlaysView(store: store, coordinator: coordinator)
-                case .cue:
-                    CueView(store: store, coordinator: coordinator)
-                case .issues:
-                    IssuesView(store: store)
-                case .settings:
-                    SettingsView(store: store, coordinator: coordinator)
+                Group {
+                    switch selectedItem ?? .allTracks {
+                    case .allTracks:
+                        LibraryView(store: store, coordinator: coordinator)
+                    case .albums:
+                        AlbumsView(store: store, coordinator: coordinator)
+                    case .artists:
+                        ArtistsView(store: store, coordinator: coordinator)
+                    case .folders:
+                        FoldersView(store: store, coordinator: coordinator)
+                    case .playlists:
+                        PlaylistsView(store: store, coordinator: coordinator)
+                    case .recent:
+                        RecentPlaysView(store: store, coordinator: coordinator)
+                    case .cue:
+                        CueView(store: store, coordinator: coordinator)
+                    case .issues:
+                        IssuesView(store: store)
+                    case .settings:
+                        SettingsView(store: store, coordinator: coordinator)
+                    }
                 }
+                .background(skin.backgroundTint.ignoresSafeArea())
             }
             .navigationSplitViewStyle(.balanced)
+            .toolbar {
+                ToolbarItem(placement: .primaryAction) {
+                    Button {
+                        showSkinPicker.toggle()
+                    } label: {
+                        Label("皮肤", systemImage: "paintpalette")
+                    }
+                    .help("切换主页皮肤")
+                    .popover(isPresented: $showSkinPicker, arrowEdge: .bottom) {
+                        MainSkinPickerPopover(
+                            selectedSkin: Binding(
+                                get: { skin },
+                                set: { skinRaw = $0.rawValue }
+                            )
+                        )
+                    }
+                }
+            }
 
             Divider()
 
@@ -133,6 +161,7 @@ public struct AppShellView: View {
                 }
             )
         }
+        .environment(\.colorScheme, skin.colorScheme ?? systemColorScheme)
 
         if showImmersivePlayer {
             ImmersiveNowPlayingView(
@@ -148,8 +177,15 @@ public struct AppShellView: View {
             .zIndex(10)
         }
         }
+        .tint(skin.accentColor)
         .frame(minWidth: 980, minHeight: 660)
         .modifier(ImmersiveToolbarModifier(isHidden: showImmersivePlayer))
+        .onAppear {
+            skin.applyWindowAppearance()
+        }
+        .onChange(of: skinRaw) { _, _ in
+            skin.applyWindowAppearance()
+        }
     }
 
     private struct ImmersiveToolbarModifier: ViewModifier {

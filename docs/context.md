@@ -97,6 +97,15 @@
   - 新增 [M3UPlaylistIO.swift](../App/Sources/Core/Database/M3UPlaylistIO.swift) 并在 [PlaylistsView.swift](../App/Sources/Features/Library/PlaylistsView.swift) 接入 M3U/M3U8 播放列表导入与导出。
   - 新增 [CueSheetParser.swift](../App/Sources/Core/Scanner/CueSheetParser.swift) 与 [CueView.swift](../App/Sources/Features/Library/CueView.swift)：支持 `.cue` 分轨自动发现/打开、解析与点击跳转播放。
   - 单元测试 [Stage4AdvancedFeaturesTests.swift](../App/Tests/CoreTests/Stage4AdvancedFeaturesTests.swift)（4/4 通过，全部 25/25 功能单测通过）。
+- **已完成（阶段 5 — UI/UX 体验重构、Menu Bar 歌词与多模式沉浸播放器）**：
+  - 新增共享组件 [PlayerDesignComponents.swift](../App/Sources/Features/Components/PlayerDesignComponents.swift)（`FormatBadge`、`InteractiveSeekBar`、`TrackListRow`）与升级 [ArtworkThumbnailView.swift](../App/Sources/Features/Library/ArtworkThumbnailView.swift)（自适应圆角、边框、阴影与渐变占位图），统一 [AlbumsView.swift](../App/Sources/Features/Library/AlbumsView.swift)、[ArtistsView.swift](../App/Sources/Features/Library/ArtistsView.swift)、[FoldersView.swift](../App/Sources/Features/Library/FoldersView.swift)、[PlaylistsView.swift](../App/Sources/Features/Library/PlaylistsView.swift) 与 [RecentPlaysView.swift](../App/Sources/Features/Library/RecentPlaysView.swift) 的列表交互与右键菜单，并修复 `HSplitView` 在空状态下的高度塌陷问题。
+  - 优化主窗口与列表体验：[AppShellView.swift](../App/Sources/Features/AppShellView.swift) 侧边栏分组、角标、扫描进度与顶部工具栏皮肤切换；[LhqMusicApp.swift](../App/Sources/App/LhqMusicApp.swift) 启用 `.unifiedCompact` 紧凑顶部工具栏；[LibraryView.swift](../App/Sources/Features/Library/LibraryView.swift) 新增「随机」播放与右侧「操作」控制列；[PlayerBarView.swift](../App/Sources/Features/PlayerBar/PlayerBarView.swift) 升级为 `.regularMaterial` 底栏并支持一键静音与进入沉浸播放。
+  - 新增主页自定义皮肤系统（`MainAppSkin`、`MainSkinPickerPopover`）：在 [PlayerDesignComponents.swift](../App/Sources/Features/Components/PlayerDesignComponents.swift)、[AppShellView.swift](../App/Sources/Features/AppShellView.swift) 与 [SettingsView.swift](../App/Sources/Features/Settings/SettingsView.swift) 支持 `跟随系统`、`极简纯白`、`静谧深灰`、`复古暖棕`、`森系薄荷`、`暮色紫韵` 6 套皮肤（联动窗口浅/深色外观、主强调色与详情区底色微染，持久化于 `@AppStorage("mainAppSkin")`）。
+  - 新增 macOS 菜单栏状态与控制：在 [MenuBarPlayerView.swift](../App/Sources/Features/PlayerBar/MenuBarPlayerView.swift) 与 [LhqMusicApp.swift](../App/Sources/App/LhqMusicApp.swift)（`MenuBarExtra` + `MenuBarStatusLabel`）实现菜单栏实时动态歌词展示（暂停或无同步歌词时回退歌名）及迷你播放控制面板。
+  - 新增全窗沉浸式播放器 [ImmersivePlayerView.swift](../App/Sources/Features/Components/ImmersivePlayerView.swift)（`ImmersiveNowPlayingView`、`PlayerModePopover`）：
+    - 支持 **4 种独立布局模式**（`ImmersiveLayoutMode`：`标准`、`黑胶`含旋转唱片与联动唱臂、`歌词`全屏聚焦、`律动`动态空间编排歌词与背景回声字）。
+    - 支持 **12 种动效舞台风格**（`ImmersiveVisualStyle`：`经典流光`、`神光模式`、`极光律动`、`星尘微光`、`节奏前线`、`声波脉冲`、`空间矩阵`、`液态霓虹`、`流星夜空`、`棱镜光栅`、`琥珀胶片`、`美术馆纸韵`），布局与风格均通过 `@AppStorage` 持久化。
+  - 全量功能单测 `26/26` 通过，`dist/lhqs-music.app` 已同步更新。
 - **工程化与可执行产物**：
   - [Makefile](../Makefile)：提供 `build`、`test`、`perf`、`icon`、`app`、`dmg`、`run`、`spike`、`clean` 一键命令。
   - [App/Resources/AppIcon.icns](../App/Resources/AppIcon.icns)（由 [scripts/generate-icon.swift](../scripts/generate-icon.swift) 生成）。
