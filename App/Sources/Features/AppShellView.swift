@@ -8,6 +8,7 @@ public enum SidebarItem: String, Hashable, CaseIterable, Identifiable {
     case folders = "文件夹"
     case playlists = "播放列表"
     case recent = "最近播放"
+    case cue = "CUE 分轨"
     case issues = "异常 / 未支持文件"
     case settings = "设置"
 
@@ -21,6 +22,7 @@ public enum SidebarItem: String, Hashable, CaseIterable, Identifiable {
         case .folders: "folder"
         case .playlists: "list.star"
         case .recent: "clock"
+        case .cue: "opticaldisc"
         case .issues: "exclamationmark.triangle"
         case .settings: "gearshape"
         }
@@ -73,6 +75,8 @@ public struct AppShellView: View {
                     PlaylistsView(store: store, coordinator: coordinator)
                 case .recent:
                     RecentPlaysView(store: store, coordinator: coordinator)
+                case .cue:
+                    CueView(store: store, coordinator: coordinator)
                 case .issues:
                     IssuesView(store: store)
                 case .settings:

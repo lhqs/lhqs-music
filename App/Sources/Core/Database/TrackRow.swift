@@ -14,6 +14,32 @@ public struct TrackRow: Codable, FetchableRecord, Sendable, Identifiable, Hashab
     public let fileExtension: String
     public let sampleRate: Int?
 
+    public init(
+        id: Int64,
+        title: String,
+        artist: String,
+        album: String,
+        duration: Double,
+        artworkHash: String? = nil,
+        dateAdded: Date = Date(),
+        rootPath: String,
+        relativePath: String,
+        fileExtension: String,
+        sampleRate: Int? = nil
+    ) {
+        self.id = id
+        self.title = title
+        self.artist = artist
+        self.album = album
+        self.duration = duration
+        self.artworkHash = artworkHash
+        self.dateAdded = dateAdded
+        self.rootPath = rootPath
+        self.relativePath = relativePath
+        self.fileExtension = fileExtension
+        self.sampleRate = sampleRate
+    }
+
     public var fullPath: String {
         if rootPath.hasSuffix("/") {
             return rootPath + relativePath

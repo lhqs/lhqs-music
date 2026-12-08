@@ -1,6 +1,6 @@
 import Foundation
 
-public struct CueTrack: Equatable, Identifiable, Sendable {
+public struct CueTrack: Equatable, Hashable, Identifiable, Sendable {
     public let trackNumber: Int
     public let title: String
     public let performer: String
@@ -10,7 +10,7 @@ public struct CueTrack: Equatable, Identifiable, Sendable {
     public var id: Int { trackNumber }
 }
 
-public struct CueSheet: Equatable, Sendable {
+public struct CueSheet: Equatable, Hashable, Sendable {
     public let albumTitle: String
     public let albumPerformer: String
     public let tracks: [CueTrack]

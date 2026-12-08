@@ -95,10 +95,12 @@
   - 激活 `tracks` 1:N `audio_files` 多音源关联与重复曲目合并：在 [TrackRepository.swift](../App/Sources/Core/Database/TrackRepository.swift) 与 [TrackRow.swift](../App/Sources/Core/Database/TrackRow.swift) 实现 `findDuplicateGroups`、`mergeDuplicateTracks`、`fetchAudioSources` 与 `updateMetadata`（标签编辑同步更新 `search_text` 与 `sort_title`），并在 [SettingsView.swift](../App/Sources/Features/Settings/SettingsView.swift) 提供一键去重合并。
   - 新增 [WaveformAnalyzer.swift](../App/Sources/Core/Audio/WaveformAnalyzer.swift) 与 [TrackDetailSheet.swift](../App/Sources/Features/Library/TrackDetailSheet.swift)：支持音频流式波形分析预览、本地标签编辑与 1:N 关联音源查看/定位。
   - 新增 [M3UPlaylistIO.swift](../App/Sources/Core/Database/M3UPlaylistIO.swift) 并在 [PlaylistsView.swift](../App/Sources/Features/Library/PlaylistsView.swift) 接入 M3U/M3U8 播放列表导入与导出。
-  - 新增 [CueSheetParser.swift](../App/Sources/Core/Scanner/CueSheetParser.swift)：支持 `.cue` 分轨解析（`PERFORMER`/`TITLE`/`FILE`/`INDEX 01`）。
+  - 新增 [CueSheetParser.swift](../App/Sources/Core/Scanner/CueSheetParser.swift) 与 [CueView.swift](../App/Sources/Features/Library/CueView.swift)：支持 `.cue` 分轨自动发现/打开、解析与点击跳转播放。
   - 单元测试 [Stage4AdvancedFeaturesTests.swift](../App/Tests/CoreTests/Stage4AdvancedFeaturesTests.swift)（4/4 通过，全部 25/25 功能单测通过）。
-- **可执行产物**：
-  - [dist/lhqs-music.app](../dist/lhqs-music.app)（通过 [scripts/package-app.sh](../scripts/package-app.sh) 编译打包并签名，可直接在 Finder 双击运行）。
+- **工程化与可执行产物**：
+  - [Makefile](../Makefile)：提供 `build`、`test`、`perf`、`icon`、`app`、`dmg`、`run`、`spike`、`clean` 一键命令。
+  - [App/Resources/AppIcon.icns](../App/Resources/AppIcon.icns)（由 [scripts/generate-icon.swift](../scripts/generate-icon.swift) 生成）。
+  - [dist/lhqs-music.app](../dist/lhqs-music.app)（含图标与签名，可双击运行）与 [dist/lhqs-music.dmg](../dist/lhqs-music.dmg)（由 [scripts/package-dmg.sh](../scripts/package-dmg.sh) 生成）。
 
 ---
 
