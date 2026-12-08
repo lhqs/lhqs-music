@@ -67,13 +67,19 @@ public struct InteractiveSeekBar: View {
             let thumbSize: CGFloat = (isHovering || isDragging) ? 12 : 0
 
             ZStack(alignment: .leading) {
-                Capsule()
-                    .fill(trackColor)
-                    .frame(height: trackHeight)
+                // GPU transform-only fill bar: fixed width + scaleEffect avoids AppKit AutoLayout
+                // constraint invalidations and NSWindow.layoutIfNeeded on every progress tick!
+                ZStack(alignment: .leading) {
+                    Rectangle()
+                        .fill(trackColor)
 
-                Capsule()
-                    .fill(isEnabled ? fillColor : Color.secondary.opacity(0.4))
-                    .frame(width: max(0, width * progress), height: trackHeight)
+                    Rectangle()
+                        .fill(isEnabled ? fillColor : Color.secondary.opacity(0.4))
+                        .scaleEffect(x: max(0.0001, progress), y: 1, anchor: .leading)
+                        .opacity(progress > 0 ? 1 : 0)
+                }
+                .frame(height: trackHeight)
+                .clipShape(Capsule())
 
                 if isEnabled && thumbSize > 0 {
                     Circle()

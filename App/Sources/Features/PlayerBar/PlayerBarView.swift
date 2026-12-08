@@ -4,6 +4,7 @@ import SwiftUI
 public struct PlayerBarView: View {
     @Bindable var coordinator: PlayerCoordinator
     let artworkCache: ArtworkCache
+    var isObscured: Bool = false
     var onOpenImmersive: (() -> Void)?
 
     @State private var showQueue = false
@@ -14,10 +15,12 @@ public struct PlayerBarView: View {
     public init(
         coordinator: PlayerCoordinator,
         artworkCache: ArtworkCache,
+        isObscured: Bool = false,
         onOpenImmersive: (() -> Void)? = nil
     ) {
         self.coordinator = coordinator
         self.artworkCache = artworkCache
+        self.isObscured = isObscured
         self.onOpenImmersive = onOpenImmersive
     }
 
@@ -132,8 +135,13 @@ public struct PlayerBarView: View {
                         .frame(width: 24, height: 24)
                 }
 
-                PlayerBarSeekSection(playback: playback)
-                    .frame(maxWidth: 440)
+                if !isObscured {
+                    PlayerBarSeekSection(playback: playback)
+                        .frame(maxWidth: 440)
+                } else {
+                    Color.clear
+                        .frame(maxWidth: 440, maxHeight: 16)
+                }
             }
 
             Spacer(minLength: 8)
@@ -273,15 +281,16 @@ private struct PlayerBarSeekSection: View {
 
     var body: some View {
         let totalDuration = max(playback.duration, 0)
+        let displayTime = playback.uiProgressTime
         HStack(spacing: 8) {
-            Text(formatTime(playback.currentTime))
+            Text(formatTime(displayTime))
                 .font(.caption2)
                 .foregroundStyle(.secondary)
                 .monospacedDigit()
                 .frame(width: 38, alignment: .trailing)
 
             InteractiveSeekBar(
-                currentTime: playback.currentTime,
+                currentTime: displayTime,
                 duration: totalDuration,
                 isEnabled: playback.currentTrack != nil && totalDuration > 0
             ) { target in

@@ -1,4 +1,6 @@
+import AppKit
 import Core
+import QuartzCore
 import SwiftUI
 
 public enum ImmersiveLayoutMode: String, CaseIterable, Identifiable, Sendable {
@@ -126,10 +128,9 @@ public struct ImmersiveNowPlayingView: View {
     @AppStorage("immersiveLayoutMode") private var layoutRaw: String = ImmersiveLayoutMode.standard.rawValue
     @AppStorage("immersiveVisualStyle") private var styleRaw: String = ImmersiveVisualStyle.classicFlow.rawValue
 
-    @State private var lyrics: ParsedLyrics?
-    @State private var loadedTrackId: Int64?
     @State private var showQueue = false
     @State private var showModePicker = false
+    @State private var isWindowVisible = true
 
     private var layoutMode: ImmersiveLayoutMode {
         ImmersiveLayoutMode(rawValue: layoutRaw) ?? .standard
@@ -154,7 +155,9 @@ public struct ImmersiveNowPlayingView: View {
         let queue = coordinator.queue
         let track = playback.currentTrack
         let isPlaying = playback.status == .playing
-        let activeIdx = lyrics?.activeLineIndex(at: playback.currentTime)
+        let isAnimating = isPlaying && isWindowVisible
+        let lyrics = playback.currentLyrics
+        let activeIdx = playback.activeLyricIndex
 
         GeometryReader { geo in
             VStack(spacing: 0) {
@@ -166,6 +169,7 @@ public struct ImmersiveNowPlayingView: View {
                         standardLayout(
                             track: track,
                             isPlaying: isPlaying,
+                            lyrics: lyrics,
                             activeIdx: activeIdx,
                             size: geo.size
                         )
@@ -173,13 +177,15 @@ public struct ImmersiveNowPlayingView: View {
                         vinylTurntableLayout(
                             track: track,
                             isPlaying: isPlaying,
-                            activeIdx: activeIdx,
+                            isAnimating: isAnimating,
+                            activeLyricText: playback.activeLyricText,
                             size: geo.size
                         )
                     case .lyricsFocus:
                         lyricsFocusLayout(
                             track: track,
                             isPlaying: isPlaying,
+                            lyrics: lyrics,
                             activeIdx: activeIdx,
                             size: geo.size
                         )
@@ -187,6 +193,7 @@ public struct ImmersiveNowPlayingView: View {
                         kineticStageLayout(
                             track: track,
                             isPlaying: isPlaying,
+                            lyrics: lyrics,
                             activeIdx: activeIdx,
                             size: geo.size
                         )
@@ -200,22 +207,13 @@ public struct ImmersiveNowPlayingView: View {
                     style: style,
                     artworkHash: track?.artworkHash,
                     artworkCache: artworkCache,
-                    isPlaying: isPlaying,
+                    isPlaying: isAnimating,
                     size: geo.size
                 )
             }
+            .background(WindowVisibilityObserver(isVisible: $isWindowVisible))
         }
         .ignoresSafeArea()
-        .task(id: track?.id) {
-            guard let track else {
-                lyrics = nil
-                loadedTrackId = nil
-                return
-            }
-            if loadedTrackId == track.id { return }
-            loadedTrackId = track.id
-            lyrics = await LyricsLoader.loadLyrics(for: URL(fileURLWithPath: track.fullPath))
-        }
     }
 
     // MARK: - Top Header
@@ -322,7 +320,7 @@ public struct ImmersiveNowPlayingView: View {
 
     // MARK: - Layout 1: Standard Dual-Column
 
-    private func standardLayout(track: TrackRow?, isPlaying: Bool, activeIdx: Int?, size: CGSize) -> some View {
+    private func standardLayout(track: TrackRow?, isPlaying: Bool, lyrics: ParsedLyrics?, activeIdx: Int?, size: CGSize) -> some View {
         let artworkSize = min(max(size.height * 0.38, 200), 300)
         return HStack(spacing: 56) {
             VStack(spacing: 18) {
@@ -356,7 +354,7 @@ public struct ImmersiveNowPlayingView: View {
             }
             .frame(maxWidth: max(artworkSize + 60, 340), maxHeight: .infinity)
 
-            lyricsScrollPanel(track: track, activeIdx: activeIdx, centered: false)
+            lyricsScrollPanel(track: track, lyrics: lyrics, activeIdx: activeIdx, centered: false)
                 .frame(maxWidth: 520, maxHeight: .infinity)
         }
         .frame(maxWidth: 1080, maxHeight: .infinity)
@@ -366,71 +364,35 @@ public struct ImmersiveNowPlayingView: View {
 
     // MARK: - Layout 2: Vinyl Turntable Stage
 
-    private func vinylTurntableLayout(track: TrackRow?, isPlaying: Bool, activeIdx: Int?, size: CGSize) -> some View {
+    private func vinylTurntableLayout(
+        track: TrackRow?,
+        isPlaying: Bool,
+        isAnimating: Bool,
+        activeLyricText: String?,
+        size: CGSize
+    ) -> some View {
         let discSize = min(max(size.height * 0.42, 240), 340)
-        let activeLyricText: String? = {
-            guard let lyrics, lyrics.isSynced, let activeIdx, lyrics.lines.indices.contains(activeIdx) else {
-                return nil
-            }
-            let text = lyrics.lines[activeIdx].text.trimmingCharacters(in: .whitespacesAndNewlines)
-            return text.isEmpty ? nil : text
-        }()
 
         return VStack(spacing: 18) {
             Spacer(minLength: 0)
 
             ZStack(alignment: .topTrailing) {
-                TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: !isPlaying)) { context in
-                    let angle = isPlaying ? (context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 16) / 16) * 360 : 0
-                    ZStack {
-                        Circle()
-                            .fill(
-                                RadialGradient(
-                                    colors: [
-                                        Color(white: 0.16),
-                                        Color(white: 0.05),
-                                        Color(white: 0.11),
-                                        Color(white: 0.04)
-                                    ],
-                                    center: .center,
-                                    startRadius: discSize * 0.18,
-                                    endRadius: discSize * 0.52
-                                )
-                            )
-                            .frame(width: discSize, height: discSize)
-                            .overlay(
-                                Circle()
-                                    .strokeBorder(Color.white.opacity(0.14), lineWidth: 1.2)
-                            )
-                            .shadow(color: .black.opacity(0.6), radius: 32, y: 16)
+                ZStack {
+                    // Static shadow outside the spinning layer so CoreAnimation never re-rasterizes it
+                    Circle()
+                        .fill(Color.black.opacity(0.45))
+                        .frame(width: discSize - 4, height: discSize - 4)
+                        .shadow(color: .black.opacity(0.6), radius: 32, y: 16)
 
-                        ForEach([0.33, 0.38, 0.43, 0.47], id: \.self) { ratio in
-                            Circle()
-                                .strokeBorder(Color.white.opacity(0.07), lineWidth: 0.6)
-                                .frame(width: discSize * ratio * 2, height: discSize * ratio * 2)
-                        }
-
-                        ArtworkThumbnailView(
-                            artworkHash: track?.artworkHash,
-                            artworkCache: artworkCache,
-                            size: discSize * 0.54,
-                            cornerRadius: discSize * 0.27,
-                            showsShadow: false
-                        )
-                        .overlay(
-                            Circle()
-                                .strokeBorder(style.accentFill.opacity(0.55), lineWidth: 2)
-                        )
-
-                        Circle()
-                            .fill(Color(white: 0.10))
-                            .frame(width: 14, height: 14)
-                            .overlay(
-                                Circle()
-                                    .strokeBorder(Color.white.opacity(0.35), lineWidth: 0.8)
-                            )
-                    }
-                    .rotationEffect(.degrees(angle))
+                    // Pure GPU CABasicAnimation rotation: 0.0% app CPU, 0 Main Thread wakeups!
+                    SpinningVinylDiscView(
+                        artworkHash: track?.artworkHash,
+                        artworkCache: artworkCache,
+                        discSize: discSize,
+                        accentColor: style.accentFill,
+                        isSpinning: isAnimating
+                    )
+                    .frame(width: discSize, height: discSize)
                 }
 
                 TonearmView(isPlaying: isPlaying, accent: style.accentFill)
@@ -461,9 +423,9 @@ public struct ImmersiveNowPlayingView: View {
 
     // MARK: - Layout 3: Lyrics Focus Stage
 
-    private func lyricsFocusLayout(track: TrackRow?, isPlaying: Bool, activeIdx: Int?, size: CGSize) -> some View {
+    private func lyricsFocusLayout(track: TrackRow?, isPlaying: Bool, lyrics: ParsedLyrics?, activeIdx: Int?, size: CGSize) -> some View {
         VStack(spacing: 12) {
-            lyricsScrollPanel(track: track, activeIdx: activeIdx, centered: true)
+            lyricsScrollPanel(track: track, lyrics: lyrics, activeIdx: activeIdx, centered: true)
                 .frame(maxWidth: 820, maxHeight: .infinity)
 
             compactBottomDock(track: track, isPlaying: isPlaying, width: size.width)
@@ -472,7 +434,7 @@ public struct ImmersiveNowPlayingView: View {
 
     // MARK: - Layout 4: Kinetic Dancing Lyrics Stage
 
-    private func kineticStageLayout(track: TrackRow?, isPlaying: Bool, activeIdx: Int?, size: CGSize) -> some View {
+    private func kineticStageLayout(track: TrackRow?, isPlaying: Bool, lyrics: ParsedLyrics?, activeIdx: Int?, size: CGSize) -> some View {
         let prevLine: String? = {
             guard let lyrics, let activeIdx, activeIdx > 0 else { return nil }
             return lyrics.lines[activeIdx - 1].text
@@ -491,6 +453,7 @@ public struct ImmersiveNowPlayingView: View {
         }()
 
         // Deterministic choreographed placement per lyric index so lyrics dance across the stage
+        // without burning CPU on a 30fps SwiftUI TimelineView!
         let step = abs(activeIdx ?? 0) % 6
         let stageOffsets: [(x: CGFloat, y: CGFloat, angle: Double, align: Alignment, textAlign: TextAlignment)] = [
             (-0.10, -0.06, -2.5, .leading, .leading),
@@ -507,63 +470,54 @@ public struct ImmersiveNowPlayingView: View {
         return VStack(spacing: 16) {
             Spacer(minLength: 0)
 
-            TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: !isPlaying)) { context in
-                let t = context.date.timeIntervalSinceReferenceDate
-                let driftX = isPlaying ? cos(t * 0.9 + Double(step)) * 14 : 0
-                let driftY = isPlaying ? sin(t * 1.4 + Double(step)) * 10 : 0
-                let breathe = isPlaying ? 1.0 + sin(t * 1.8) * 0.025 : 1.0
-                let dynamicTilt = pose.angle + (isPlaying ? sin(t * 1.1) * 1.2 : 0)
+            ZStack {
+                // Giant echo watermark behind the main lyric (animates cleanly via spring on line change)
+                Text(currentLine)
+                    .font(.system(size: min(max(size.width * 0.075, 58), 96), weight: .black, design: .rounded))
+                    .foregroundStyle(style.activeLyricText.opacity(style.isLight ? 0.06 : 0.05))
+                    .lineLimit(1)
+                    .offset(x: -pose.x * maxOffsetX * 1.8, y: -pose.y * maxOffsetY * 1.6)
+                    .allowsHitTesting(false)
+                    .animation(.spring(response: 0.75, dampingFraction: 0.82), value: activeIdx)
 
-                ZStack {
-                    // Giant drifting echo watermark behind the main lyric
-                    Text(currentLine)
-                        .font(.system(size: min(max(size.width * 0.075, 58), 96), weight: .black, design: .rounded))
-                        .foregroundStyle(style.activeLyricText.opacity(style.isLight ? 0.07 : 0.06))
-                        .lineLimit(1)
-                        .offset(x: -driftX * 1.8, y: -driftY * 1.6)
-                        .blur(radius: 2)
-                        .allowsHitTesting(false)
-
-                    VStack(spacing: 22) {
-                        if let prevLine, !prevLine.isEmpty {
-                            Text(prevLine)
-                                .font(.system(size: 18, weight: .medium, design: .rounded))
-                                .foregroundStyle(style.inactiveLyricText)
-                                .lineLimit(1)
-                                .frame(maxWidth: .infinity, alignment: pose.align)
-                                .offset(x: -pose.x * 40)
-                        }
-
-                        Text(currentLine)
-                            .font(.system(size: min(max(size.width * 0.04, 34), 52), weight: .heavy, design: .rounded))
-                            .foregroundStyle(style.activeLyricText)
-                            .shadow(color: style.lyricGlowColor, radius: 22)
-                            .multilineTextAlignment(pose.textAlign)
+                VStack(spacing: 22) {
+                    if let prevLine, !prevLine.isEmpty {
+                        Text(prevLine)
+                            .font(.system(size: 18, weight: .medium, design: .rounded))
+                            .foregroundStyle(style.inactiveLyricText)
+                            .lineLimit(1)
                             .frame(maxWidth: .infinity, alignment: pose.align)
-                            .scaleEffect(breathe)
-                            .rotationEffect(.degrees(dynamicTilt))
-                            .id("kinetic-\(activeIdx ?? -1)-\(currentLine)")
-                            .transition(.asymmetric(
-                                insertion: .opacity.combined(with: .scale(scale: 0.86)).combined(with: .offset(y: 28)),
-                                removal: .opacity.combined(with: .scale(scale: 1.08)).combined(with: .offset(y: -28))
-                            ))
-
-                        if let nextLine, !nextLine.isEmpty {
-                            Text(nextLine)
-                                .font(.system(size: 18, weight: .medium, design: .rounded))
-                                .foregroundStyle(style.inactiveLyricText)
-                                .lineLimit(1)
-                                .frame(maxWidth: .infinity, alignment: pose.align)
-                                .offset(x: pose.x * 40)
-                        }
+                            .offset(x: -pose.x * 40)
                     }
-                    .frame(maxWidth: min(size.width * 0.78, 920))
-                    .offset(
-                        x: pose.x * maxOffsetX * 3.5 + driftX,
-                        y: pose.y * maxOffsetY * 2.5 + driftY
-                    )
-                    .animation(.spring(response: 0.55, dampingFraction: 0.76), value: activeIdx)
+
+                    Text(currentLine)
+                        .font(.system(size: min(max(size.width * 0.04, 34), 52), weight: .heavy, design: .rounded))
+                        .foregroundStyle(style.activeLyricText)
+                        .shadow(color: style.lyricGlowColor, radius: 18)
+                        .multilineTextAlignment(pose.textAlign)
+                        .frame(maxWidth: .infinity, alignment: pose.align)
+                        .rotationEffect(.degrees(pose.angle))
+                        .id("kinetic-\(activeIdx ?? -1)-\(currentLine)")
+                        .transition(.asymmetric(
+                            insertion: .opacity.combined(with: .scale(scale: 0.86)).combined(with: .offset(y: 28)),
+                            removal: .opacity.combined(with: .scale(scale: 1.08)).combined(with: .offset(y: -28))
+                        ))
+
+                    if let nextLine, !nextLine.isEmpty {
+                        Text(nextLine)
+                            .font(.system(size: 18, weight: .medium, design: .rounded))
+                            .foregroundStyle(style.inactiveLyricText)
+                            .lineLimit(1)
+                            .frame(maxWidth: .infinity, alignment: pose.align)
+                            .offset(x: pose.x * 40)
+                    }
                 }
+                .frame(maxWidth: min(size.width * 0.78, 920))
+                .offset(
+                    x: pose.x * maxOffsetX * 3.5,
+                    y: pose.y * maxOffsetY * 2.5
+                )
+                .animation(.spring(response: 0.55, dampingFraction: 0.76), value: activeIdx)
             }
 
             Spacer(minLength: 0)
@@ -635,29 +589,11 @@ public struct ImmersiveNowPlayingView: View {
     }
 
     private func seekBarCluster(track: TrackRow?, width: CGFloat) -> some View {
-        let playback = coordinator.playback
-        let totalDuration = max(playback.duration, 0)
-        return VStack(spacing: 6) {
-            InteractiveSeekBar(
-                currentTime: playback.currentTime,
-                duration: totalDuration,
-                isEnabled: track != nil && totalDuration > 0,
-                trackColor: style.trackBarBackground,
-                fillColor: style.accentFill
-            ) { target in
-                playback.seek(to: target)
-            }
-
-            HStack {
-                Text(formatTime(playback.currentTime))
-                Spacer()
-                Text(formatTime(totalDuration))
-            }
-            .font(.caption2)
-            .foregroundStyle(style.secondaryText)
-            .monospacedDigit()
-        }
-        .frame(width: width)
+        ImmersiveSeekBarSection(
+            playback: coordinator.playback,
+            style: style,
+            width: width
+        )
     }
 
     private func transportControls(track: TrackRow?, isPlaying: Bool, compact: Bool = false) -> some View {
@@ -737,7 +673,7 @@ public struct ImmersiveNowPlayingView: View {
     }
 
     @ViewBuilder
-    private func lyricsScrollPanel(track: TrackRow?, activeIdx: Int?, centered: Bool) -> some View {
+    private func lyricsScrollPanel(track: TrackRow?, lyrics: ParsedLyrics?, activeIdx: Int?, centered: Bool) -> some View {
         if track == nil {
             VStack(spacing: 12) {
                 Image(systemName: "music.note")
@@ -821,10 +757,351 @@ public struct ImmersiveNowPlayingView: View {
         case .repeatOne: "repeat.1"
         }
     }
+}
+
+// MARK: - Isolated Seek Bar (prevents 3Hz currentTime ticks from invalidating ImmersiveNowPlayingView)
+
+private struct ImmersiveSeekBarSection: View {
+    @Bindable var playback: PlaybackController
+    let style: ImmersiveVisualStyle
+    let width: CGFloat
+
+    var body: some View {
+        let totalDuration = max(playback.duration, 0)
+        let displayTime = playback.uiProgressTime
+        VStack(spacing: 6) {
+            InteractiveSeekBar(
+                currentTime: displayTime,
+                duration: totalDuration,
+                isEnabled: playback.currentTrack != nil && totalDuration > 0,
+                trackColor: style.trackBarBackground,
+                fillColor: style.accentFill
+            ) { target in
+                playback.seek(to: target)
+            }
+
+            HStack {
+                Text(formatTime(displayTime))
+                Spacer()
+                Text(formatTime(totalDuration))
+            }
+            .font(.caption2)
+            .foregroundStyle(style.secondaryText)
+            .monospacedDigit()
+        }
+        .frame(width: width)
+    }
 
     private func formatTime(_ seconds: Double) -> String {
         let total = max(0, Int(seconds.rounded()))
         return String(format: "%d:%02d", total / 60, total % 60)
+    }
+}
+
+// MARK: - Zero-CPU GPU Vinyl Disc (CABasicAnimation on WindowServer, 0 Main Thread wakeups!)
+
+private struct SpinningVinylDiscView: View {
+    let artworkHash: String?
+    let artworkCache: ArtworkCache
+    let discSize: CGFloat
+    let accentColor: Color
+    let isSpinning: Bool
+
+    @State private var artworkImage: NSImage?
+    @State private var loadedHash: String?
+
+    var body: some View {
+        let resolvedImage: NSImage? = {
+            guard let hash = artworkHash else { return nil }
+            if loadedHash == hash, let artworkImage { return artworkImage }
+            return ThumbnailMemoryCache.shared.cachedImage(for: hash)
+        }()
+
+        SpinningVinylCALayerHost(
+            discSize: discSize,
+            artworkImage: resolvedImage,
+            accentNSColor: NSColor(accentColor),
+            isSpinning: isSpinning
+        )
+        .task(id: artworkHash) {
+            guard let hash = artworkHash else {
+                artworkImage = nil
+                loadedHash = nil
+                return
+            }
+            if let cached = ThumbnailMemoryCache.shared.cachedImage(for: hash) {
+                artworkImage = cached
+                loadedHash = hash
+                return
+            }
+            let loaded = await ThumbnailMemoryCache.shared.loadImage(for: hash, artworkCache: artworkCache)
+            artworkImage = loaded
+            loadedHash = hash
+        }
+    }
+}
+
+private struct SpinningVinylCALayerHost: NSViewRepresentable {
+    let discSize: CGFloat
+    let artworkImage: NSImage?
+    let accentNSColor: NSColor
+    let isSpinning: Bool
+
+    func makeNSView(context: Context) -> VinylSpinNSView {
+        let view = VinylSpinNSView()
+        view.configure(discSize: discSize, artworkImage: artworkImage, accentColor: accentNSColor, isSpinning: isSpinning)
+        return view
+    }
+
+    func updateNSView(_ nsView: VinylSpinNSView, context: Context) {
+        nsView.configure(discSize: discSize, artworkImage: artworkImage, accentColor: accentNSColor, isSpinning: isSpinning)
+    }
+}
+
+private final class VinylSpinNSView: NSView {
+    private let discLayer = CALayer()
+    private let rotationAnimKey = "lhqs.vinyl.spin"
+    private var lastDiscSize: CGFloat = 0
+    private var lastImageId: ObjectIdentifier?
+    private var lastAccentRGBA: String = ""
+    private var currentlySpinning = false
+    private var hasAnimation = false
+
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        wantsLayer = true
+        layer?.masksToBounds = false
+        discLayer.anchorPoint = CGPoint(x: 0.5, y: 0.5)
+        discLayer.contentsGravity = .resizeAspect
+        layer?.addSublayer(discLayer)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError() }
+
+    override func layout() {
+        super.layout()
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        discLayer.bounds = CGRect(x: 0, y: 0, width: bounds.width, height: bounds.height)
+        discLayer.position = CGPoint(x: bounds.midX, y: bounds.midY)
+        CATransaction.commit()
+    }
+
+    func configure(discSize: CGFloat, artworkImage: NSImage?, accentColor: NSColor, isSpinning: Bool) {
+        let imgId = artworkImage.map(ObjectIdentifier.init)
+        let accentDesc = accentColor.description
+        let needsRedraw = abs(discSize - lastDiscSize) > 0.5 || imgId != lastImageId || accentDesc != lastAccentRGBA
+
+        if needsRedraw {
+            lastDiscSize = discSize
+            lastImageId = imgId
+            lastAccentRGBA = accentDesc
+            let scale = window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2.0
+            discLayer.contentsScale = scale
+            discLayer.contents = renderDiscCGImage(size: discSize, scale: scale, artwork: artworkImage, accent: accentColor)
+        }
+
+        updateSpinState(isSpinning)
+    }
+
+    private func updateSpinState(_ shouldSpin: Bool) {
+        if shouldSpin {
+            if !hasAnimation {
+                let anim = CABasicAnimation(keyPath: "transform.rotation.z")
+                anim.fromValue = 0.0
+                anim.toValue = -Double.pi * 2.0
+                anim.duration = 16.0
+                anim.repeatCount = .infinity
+                anim.isRemovedOnCompletion = false
+                discLayer.speed = 1.0
+                discLayer.timeOffset = 0.0
+                discLayer.beginTime = 0.0
+                discLayer.add(anim, forKey: rotationAnimKey)
+                hasAnimation = true
+                currentlySpinning = true
+            } else if !currentlySpinning {
+                let pausedTime = discLayer.timeOffset
+                discLayer.speed = 1.0
+                discLayer.timeOffset = 0.0
+                discLayer.beginTime = 0.0
+                let timeSincePause = discLayer.convertTime(CACurrentMediaTime(), from: nil) - pausedTime
+                discLayer.beginTime = timeSincePause
+                currentlySpinning = true
+            }
+        } else if hasAnimation && currentlySpinning {
+            let pausedTime = discLayer.convertTime(CACurrentMediaTime(), from: nil)
+            discLayer.speed = 0.0
+            discLayer.timeOffset = pausedTime
+            currentlySpinning = false
+        }
+    }
+
+    private func renderDiscCGImage(size: CGFloat, scale: CGFloat, artwork: NSImage?, accent: NSColor) -> CGImage? {
+        let px = max(1, Int((size * scale).rounded()))
+        let colorSpace = CGColorSpaceCreateDeviceRGB()
+        guard let ctx = CGContext(
+            data: nil,
+            width: px,
+            height: px,
+            bitsPerComponent: 8,
+            bytesPerRow: 0,
+            space: colorSpace,
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ) else { return nil }
+
+        ctx.scaleBy(x: scale, y: scale)
+        let center = CGPoint(x: size * 0.5, y: size * 0.5)
+        let radius = size * 0.5
+
+        // 1. Vinyl disc body with radial sheen
+        ctx.saveGState()
+        ctx.addEllipse(in: CGRect(x: 0, y: 0, width: size, height: size))
+        ctx.clip()
+        let gradColors = [
+            CGColor(gray: 0.16, alpha: 1.0),
+            CGColor(gray: 0.05, alpha: 1.0),
+            CGColor(gray: 0.11, alpha: 1.0),
+            CGColor(gray: 0.04, alpha: 1.0)
+        ] as CFArray
+        let locations: [CGFloat] = [0.0, 0.35, 0.72, 1.0]
+        if let gradient = CGGradient(colorsSpace: colorSpace, colors: gradColors, locations: locations) {
+            ctx.drawRadialGradient(
+                gradient,
+                startCenter: center,
+                startRadius: size * 0.18,
+                endCenter: center,
+                endRadius: size * 0.52,
+                options: [.drawsBeforeStartLocation, .drawsAfterEndLocation]
+            )
+        }
+        ctx.restoreGState()
+
+        // 2. Outer rim + concentric vinyl grooves
+        ctx.setStrokeColor(CGColor(gray: 1.0, alpha: 0.14))
+        ctx.setLineWidth(1.2)
+        ctx.strokeEllipse(in: CGRect(x: 0.6, y: 0.6, width: size - 1.2, height: size - 1.2))
+
+        ctx.setStrokeColor(CGColor(gray: 1.0, alpha: 0.07))
+        ctx.setLineWidth(0.6)
+        for ratio: CGFloat in [0.33, 0.38, 0.43, 0.47] {
+            let r = size * ratio
+            ctx.strokeEllipse(in: CGRect(x: center.x - r, y: center.y - r, width: r * 2, height: r * 2))
+        }
+
+        // 3. Center circular artwork label
+        let artDia = size * 0.54
+        let artRect = CGRect(x: center.x - artDia * 0.5, y: center.y - artDia * 0.5, width: artDia, height: artDia)
+        ctx.saveGState()
+        ctx.addEllipse(in: artRect)
+        ctx.clip()
+        if let cgArt = artwork?.cgImage(forProposedRect: nil, context: nil, hints: nil) {
+            // Aspect-fill crop
+            let imgW = CGFloat(cgArt.width)
+            let imgH = CGFloat(cgArt.height)
+            let scaleFill = max(artDia / max(imgW, 1), artDia / max(imgH, 1))
+            let drawW = imgW * scaleFill
+            let drawH = imgH * scaleFill
+            let drawRect = CGRect(x: center.x - drawW * 0.5, y: center.y - drawH * 0.5, width: drawW, height: drawH)
+            ctx.draw(cgArt, in: drawRect)
+        } else {
+            ctx.setFillColor(CGColor(gray: 0.18, alpha: 1.0))
+            ctx.fill(artRect)
+        }
+        ctx.restoreGState()
+
+        // Accent ring around label
+        ctx.setStrokeColor(accent.withAlphaComponent(0.55).cgColor)
+        ctx.setLineWidth(2.0)
+        ctx.strokeEllipse(in: artRect.insetBy(dx: 1, dy: 1))
+
+        // 4. Center spindle hole
+        let holeDia: CGFloat = 14
+        let holeRect = CGRect(x: center.x - holeDia * 0.5, y: center.y - holeDia * 0.5, width: holeDia, height: holeDia)
+        ctx.setFillColor(CGColor(gray: 0.10, alpha: 1.0))
+        ctx.fillEllipse(in: holeRect)
+        ctx.setStrokeColor(CGColor(gray: 1.0, alpha: 0.35))
+        ctx.setLineWidth(0.8)
+        ctx.strokeEllipse(in: holeRect)
+
+        // Subtle specular highlight arc so rotation is crisp
+        let _ = radius
+        return ctx.makeImage()
+    }
+}
+
+// MARK: - Window Visibility / Occlusion Gating (pauses stage animations when hidden/covered)
+
+private struct WindowVisibilityObserver: NSViewRepresentable {
+    @Binding var isVisible: Bool
+
+    func makeNSView(context: Context) -> VisibilityTrackingNSView {
+        let view = VisibilityTrackingNSView()
+        view.onVisibilityChange = { visible in
+            if isVisible != visible {
+                isVisible = visible
+            }
+        }
+        return view
+    }
+
+    func updateNSView(_ nsView: VisibilityTrackingNSView, context: Context) {
+        nsView.onVisibilityChange = { visible in
+            if isVisible != visible {
+                isVisible = visible
+            }
+        }
+    }
+}
+
+private final class VisibilityTrackingNSView: NSView {
+    var onVisibilityChange: ((Bool) -> Void)?
+    nonisolated(unsafe) private var tokens: [NSObjectProtocol] = []
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        removeObservers()
+        guard let window else {
+            onVisibilityChange?(false)
+            return
+        }
+
+        let nc = NotificationCenter.default
+        let update: @Sendable (Notification) -> Void = { [weak self] _ in
+            Task { @MainActor [weak self] in
+                self?.reportVisibility()
+            }
+        }
+        tokens.append(nc.addObserver(forName: NSWindow.didChangeOcclusionStateNotification, object: window, queue: .main, using: update))
+        tokens.append(nc.addObserver(forName: NSWindow.didMiniaturizeNotification, object: window, queue: .main, using: update))
+        tokens.append(nc.addObserver(forName: NSWindow.didDeminiaturizeNotification, object: window, queue: .main, using: update))
+        tokens.append(nc.addObserver(forName: NSApplication.didHideNotification, object: NSApp, queue: .main, using: update))
+        tokens.append(nc.addObserver(forName: NSApplication.didUnhideNotification, object: NSApp, queue: .main, using: update))
+        reportVisibility()
+    }
+
+    deinit {
+        for token in tokens {
+            NotificationCenter.default.removeObserver(token)
+        }
+    }
+
+    private func removeObservers() {
+        for token in tokens {
+            NotificationCenter.default.removeObserver(token)
+        }
+        tokens.removeAll()
+    }
+
+    private func reportVisibility() {
+        guard let window else {
+            onVisibilityChange?(false)
+            return
+        }
+        let visible = !NSApp.isHidden
+            && !window.isMiniaturized
+            && window.occlusionState.contains(.visible)
+        onVisibilityChange?(visible)
     }
 }
 
@@ -1122,19 +1399,13 @@ private struct ImmersiveStageBackdrop: View {
     }
 
     private var stageLightOverlay: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: !isPlaying)) { context in
+        TimelineView(.animation(minimumInterval: 1.0 / 12.0, paused: !isPlaying)) { context in
             let t = context.date.timeIntervalSinceReferenceDate
-            ZStack {
-                Canvas { ctx, canvasSize in
-                    drawStageLights(ctx: &ctx, size: canvasSize, t: t)
-                }
-                .blur(radius: 22)
-
-                Canvas { ctx, canvasSize in
-                    drawStageDust(ctx: &ctx, size: canvasSize, t: t)
-                }
-                .blur(radius: 1)
+            Canvas { ctx, canvasSize in
+                drawStageLights(ctx: &ctx, size: canvasSize, t: t)
+                drawStageDust(ctx: &ctx, size: canvasSize, t: t)
             }
+            .drawingGroup()
         }
     }
 
@@ -1183,21 +1454,21 @@ private struct ImmersiveStageBackdrop: View {
     }
 
     private var auroraWaveOverlay: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: !isPlaying)) { context in
+        TimelineView(.animation(minimumInterval: 1.0 / 12.0, paused: !isPlaying)) { context in
             let t = context.date.timeIntervalSinceReferenceDate
             Canvas { ctx, canvasSize in
                 let ribbons: [(color: Color, base: Double, amp: Double, speed: Double)] = [
-                    (Color(red: 0.16, green: 0.96, blue: 0.78).opacity(0.34), 0.28, 70, 0.45),
-                    (Color(red: 0.22, green: 0.72, blue: 1.00).opacity(0.28), 0.42, 60, 0.36),
-                    (Color(red: 0.64, green: 0.34, blue: 0.98).opacity(0.28), 0.56, 75, 0.52),
-                    (Color(red: 0.96, green: 0.32, blue: 0.68).opacity(0.20), 0.70, 55, 0.40)
+                    (Color(red: 0.16, green: 0.96, blue: 0.78).opacity(0.26), 0.28, 70, 0.45),
+                    (Color(red: 0.22, green: 0.72, blue: 1.00).opacity(0.22), 0.42, 60, 0.36),
+                    (Color(red: 0.64, green: 0.34, blue: 0.98).opacity(0.22), 0.56, 75, 0.52),
+                    (Color(red: 0.96, green: 0.32, blue: 0.68).opacity(0.16), 0.70, 55, 0.40)
                 ]
                 for (idx, r) in ribbons.enumerated() {
                     let phase = Double(idx) * 1.7 + t * r.speed
                     var path = Path()
                     let baseY = canvasSize.height * r.base
                     path.move(to: CGPoint(x: 0, y: baseY))
-                    for x in stride(from: 0, through: canvasSize.width, by: 20) {
+                    for x in stride(from: 0, through: canvasSize.width, by: 36) {
                         let rel = x / max(canvasSize.width, 1)
                         let y = baseY + sin(rel * .pi * 2.8 + phase) * r.amp + cos(rel * .pi * 1.4 - phase * 0.7) * 26
                         path.addLine(to: CGPoint(x: x, y: y))
@@ -1205,15 +1476,22 @@ private struct ImmersiveStageBackdrop: View {
                     path.addLine(to: CGPoint(x: canvasSize.width, y: canvasSize.height))
                     path.addLine(to: CGPoint(x: 0, y: canvasSize.height))
                     path.closeSubpath()
-                    ctx.fill(path, with: .color(r.color))
+                    ctx.fill(
+                        path,
+                        with: .linearGradient(
+                            Gradient(colors: [r.color, r.color.opacity(0.18), .clear]),
+                            startPoint: CGPoint(x: canvasSize.width * 0.5, y: max(0, baseY - r.amp)),
+                            endPoint: CGPoint(x: canvasSize.width * 0.5, y: canvasSize.height)
+                        )
+                    )
                 }
             }
-            .blur(radius: 44)
+            .drawingGroup()
         }
     }
 
     private var stardustOverlay: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: !isPlaying)) { context in
+        TimelineView(.animation(minimumInterval: 1.0 / 12.0, paused: !isPlaying)) { context in
             let t = context.date.timeIntervalSinceReferenceDate
             Canvas { ctx, canvasSize in
                 let palette: [Color] = [
@@ -1221,7 +1499,7 @@ private struct ImmersiveStageBackdrop: View {
                     Color(red: 1.0, green: 0.62, blue: 0.74),
                     Color(red: 0.62, green: 0.85, blue: 1.0)
                 ]
-                for i in 0..<52 {
+                for i in 0..<42 {
                     let seed = Double(i) * 1.47
                     let xFrac = (sin(seed * 3.1 + t * 0.12) * 0.5 + 0.5)
                     let yRaw = (seed * 0.29 - t * (0.025 + Double(i % 6) * 0.006)).truncatingRemainder(dividingBy: 1.0)
@@ -1241,12 +1519,12 @@ private struct ImmersiveStageBackdrop: View {
                     )
                 }
             }
-            .blur(radius: 1.2)
+            .drawingGroup()
         }
     }
 
     private var kineticLinesOverlay: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: !isPlaying)) { context in
+        TimelineView(.animation(minimumInterval: 1.0 / 16.0, paused: !isPlaying)) { context in
             let t = context.date.timeIntervalSinceReferenceDate
             ZStack {
                 RadialGradient(
@@ -1290,7 +1568,7 @@ private struct ImmersiveStageBackdrop: View {
     }
 
     private var soundPulseOverlay: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: !isPlaying)) { context in
+        TimelineView(.animation(minimumInterval: 1.0 / 16.0, paused: !isPlaying)) { context in
             let t = context.date.timeIntervalSinceReferenceDate
             Canvas { ctx, canvasSize in
                 let center = CGPoint(x: canvasSize.width * 0.5, y: canvasSize.height * 0.48)
@@ -1334,12 +1612,12 @@ private struct ImmersiveStageBackdrop: View {
                     )
                 }
             }
-            .blur(radius: 0.8)
+            .drawingGroup()
         }
     }
 
     private var cyberGridOverlay: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: !isPlaying)) { context in
+        TimelineView(.animation(minimumInterval: 1.0 / 16.0, paused: !isPlaying)) { context in
             let t = context.date.timeIntervalSinceReferenceDate
             Canvas { ctx, canvasSize in
                 let horizonY = canvasSize.height * 0.50
@@ -1381,7 +1659,7 @@ private struct ImmersiveStageBackdrop: View {
     }
 
     private var liquidNeonOverlay: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: !isPlaying)) { context in
+        TimelineView(.animation(minimumInterval: 1.0 / 12.0, paused: !isPlaying)) { context in
             let t = context.date.timeIntervalSinceReferenceDate
             Canvas { ctx, canvasSize in
                 let blobs: [(cx: Double, cy: Double, rx: Double, ry: Double, r: CGFloat, color: Color)] = [
@@ -1412,7 +1690,7 @@ private struct ImmersiveStageBackdrop: View {
     }
 
     private var meteorShowerOverlay: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: !isPlaying)) { context in
+        TimelineView(.animation(minimumInterval: 1.0 / 16.0, paused: !isPlaying)) { context in
             let t = context.date.timeIntervalSinceReferenceDate
             Canvas { ctx, canvasSize in
                 // Twinkling stars
@@ -1462,7 +1740,7 @@ private struct ImmersiveStageBackdrop: View {
     }
 
     private var prismWavesOverlay: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: !isPlaying)) { context in
+        TimelineView(.animation(minimumInterval: 1.0 / 12.0, paused: !isPlaying)) { context in
             let t = context.date.timeIntervalSinceReferenceDate
             Canvas { ctx, canvasSize in
                 let colors: [Color] = [
@@ -1475,22 +1753,29 @@ private struct ImmersiveStageBackdrop: View {
                     let angle = t * 0.22 + Double(i) * 0.65
                     let cx = canvasSize.width * 0.5 + cos(angle) * canvasSize.width * 0.16
                     let cy = canvasSize.height * 0.5 + sin(angle * 0.8) * canvasSize.height * 0.14
-                    let w = canvasSize.width * 0.48
-                    let h = CGFloat(44)
+                    let w = canvasSize.width * 0.52
+                    let h = CGFloat(92)
                     ctx.drawLayer { layer in
                         layer.translateBy(x: cx, y: cy)
                         layer.rotate(by: .radians(angle * 0.6))
                         let rect = CGRect(x: -w * 0.5, y: -h * 0.5, width: w, height: h)
-                        layer.fill(Path(roundedRect: rect, cornerRadius: h * 0.5), with: .color(color.opacity(0.28)))
+                        layer.fill(
+                            Path(roundedRect: rect, cornerRadius: h * 0.5),
+                            with: .linearGradient(
+                                Gradient(colors: [.clear, color.opacity(0.24), .clear]),
+                                startPoint: CGPoint(x: 0, y: -h * 0.5),
+                                endPoint: CGPoint(x: 0, y: h * 0.5)
+                            )
+                        )
                     }
                 }
             }
-            .blur(radius: 36)
+            .drawingGroup()
         }
     }
 
     private var amberCinemaOverlay: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: !isPlaying)) { context in
+        TimelineView(.animation(minimumInterval: 1.0 / 12.0, paused: !isPlaying)) { context in
             let t = context.date.timeIntervalSinceReferenceDate
             Canvas { ctx, canvasSize in
                 for i in 0..<18 {

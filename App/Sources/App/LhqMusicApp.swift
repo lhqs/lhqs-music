@@ -111,23 +111,15 @@ struct LhqMusicApp: App {
 
 private struct MenuBarStatusLabel: View {
     @Bindable var playback: PlaybackController
-    @State private var lyrics: ParsedLyrics?
-    @State private var loadedTrackId: Int64?
 
     var body: some View {
-        let track = playback.currentTrack
+        // Reads ONLY status, activeLyricText, and track title — NEVER observes playback.currentTime!
+        // Re-renders once every 3-5s on lyric line change instead of 4x/sec.
         let displayText: String? = {
-            if playback.status == .playing,
-               let lyrics,
-               lyrics.isSynced,
-               let idx = lyrics.activeLineIndex(at: playback.currentTime),
-               lyrics.lines.indices.contains(idx) {
-                let text = lyrics.lines[idx].text.trimmingCharacters(in: .whitespacesAndNewlines)
-                if !text.isEmpty {
-                    return truncated(text, maxLength: 22)
-                }
+            if playback.status == .playing, let lyric = playback.activeLyricText {
+                return truncated(lyric, maxLength: 22)
             }
-            if let title = track?.title, !title.isEmpty {
+            if let title = playback.currentTrack?.title, !title.isEmpty {
                 return truncated(title, maxLength: 16)
             }
             return nil
@@ -138,16 +130,6 @@ private struct MenuBarStatusLabel: View {
             if let displayText {
                 Text(displayText)
             }
-        }
-        .task(id: track?.id) {
-            guard let track else {
-                lyrics = nil
-                loadedTrackId = nil
-                return
-            }
-            if loadedTrackId == track.id { return }
-            loadedTrackId = track.id
-            lyrics = await LyricsLoader.loadLyrics(for: URL(fileURLWithPath: track.fullPath))
         }
     }
 

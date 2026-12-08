@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import os
 
 @Observable
 @MainActor
@@ -12,6 +13,8 @@ public final class PlayerCoordinator {
     public var onHistoryRecorded: (() -> Void)?
 
     private var isQueueDirty = true
+    private let stateSaveQueue = DispatchQueue(label: "com.lhqs.music.state-save", qos: .utility)
+    private let saveGenerationLock = OSAllocatedUnfairLock(initialState: UInt64(0))
 
     public init(
         playback: PlaybackController = PlaybackController(),
@@ -39,7 +42,7 @@ public final class PlayerCoordinator {
             self?.saveState()
         }
         playback.onControlsChanged = { [weak self] in
-            self?.saveState()
+            self?.saveControlsStateAsync()
         }
     }
 
@@ -94,8 +97,35 @@ public final class PlayerCoordinator {
         }
     }
 
+    public func saveControlsStateAsync() {
+        guard let stateRepo else { return }
+        if isQueueDirty {
+            saveState()
+            return
+        }
+        let gen = saveGenerationLock.withLock { val -> UInt64 in
+            val &+= 1
+            return val
+        }
+        let currentTrackId = playback.currentTrack?.id ?? queue.currentTrack?.id
+        let position = playback.currentTime
+        let vol = Double(playback.volume)
+        let mode = queue.playMode
+        let genLock = self.saveGenerationLock
+        stateSaveQueue.async {
+            guard genLock.withLock({ $0 == gen }) else { return }
+            try? stateRepo.saveProgressAndControls(
+                currentTrackId: currentTrackId,
+                positionSeconds: position,
+                volume: vol,
+                playMode: mode
+            )
+        }
+    }
+
     public func saveState() {
         guard let stateRepo else { return }
+        saveGenerationLock.withLock { $0 &+= 1 }
 
         let currentTrackId = playback.currentTrack?.id ?? queue.currentTrack?.id
         if !isQueueDirty {

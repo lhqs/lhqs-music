@@ -121,6 +121,11 @@ final class ThumbnailMemoryCache {
         return CGImageSourceCreateImageAtIndex(source, 0, options as CFDictionary)
     }
 
+    nonisolated(unsafe) private static let sharedCIContext = CIContext(options: [
+        .useSoftwareRenderer: false,
+        .cacheIntermediates: false
+    ])
+
     nonisolated private static func makeBlurredBackdropCGImage(at url: URL) -> CGImage? {
         guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else {
             return nil
@@ -140,8 +145,7 @@ final class ThumbnailMemoryCache {
             .applyingGaussianBlur(sigma: 4.5)
             .cropped(to: ciImageExtent(for: smallCG))
 
-        let ciContext = CIContext(options: [.useSoftwareRenderer: false])
-        return ciContext.createCGImage(ciImage, from: ciImage.extent) ?? smallCG
+        return sharedCIContext.createCGImage(ciImage, from: ciImage.extent) ?? smallCG
     }
 
     nonisolated private static func ciImageExtent(for cgImage: CGImage) -> CGRect {

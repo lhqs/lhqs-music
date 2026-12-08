@@ -52,7 +52,7 @@ public struct MenuBarPlayerView: View {
             // Progress Bar
             VStack(spacing: 4) {
                 InteractiveSeekBar(
-                    currentTime: playback.currentTime,
+                    currentTime: playback.uiProgressTime,
                     duration: totalDuration,
                     isEnabled: track != nil && totalDuration > 0
                 ) { target in
@@ -60,7 +60,7 @@ public struct MenuBarPlayerView: View {
                 }
 
                 HStack {
-                    Text(formatTime(playback.currentTime))
+                    Text(formatTime(playback.uiProgressTime))
                     Spacer()
                     Text(formatTime(totalDuration))
                 }

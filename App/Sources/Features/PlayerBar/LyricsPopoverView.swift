@@ -3,16 +3,16 @@ import SwiftUI
 
 public struct LyricsPopoverView: View {
     @Bindable var coordinator: PlayerCoordinator
-    @State private var lyrics: ParsedLyrics?
-    @State private var loadedTrackId: Int64?
 
     public init(coordinator: PlayerCoordinator) {
         self.coordinator = coordinator
     }
 
     public var body: some View {
-        let track = coordinator.playback.currentTrack
-        let activeIdx = lyrics?.activeLineIndex(at: coordinator.playback.currentTime)
+        let playback = coordinator.playback
+        let track = playback.currentTrack
+        let lyrics = playback.currentLyrics
+        let activeIdx = playback.activeLyricIndex
 
         VStack(spacing: 0) {
             HStack {
@@ -82,16 +82,5 @@ public struct LyricsPopoverView: View {
             }
         }
         .frame(width: 340, height: 400)
-        .task(id: track?.id) {
-            guard let track else {
-                lyrics = nil
-                loadedTrackId = nil
-                return
-            }
-            if loadedTrackId == track.id { return }
-            loadedTrackId = track.id
-            let url = URL(fileURLWithPath: track.fullPath)
-            lyrics = await LyricsLoader.loadLyrics(for: url)
-        }
     }
 }

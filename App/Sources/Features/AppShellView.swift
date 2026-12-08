@@ -154,6 +154,7 @@ public struct AppShellView: View {
             PlayerBarView(
                 coordinator: coordinator,
                 artworkCache: store.artworkCache,
+                isObscured: showImmersivePlayer,
                 onOpenImmersive: {
                     withAnimation(.spring(response: 0.38, dampingFraction: 0.88)) {
                         showImmersivePlayer = true
