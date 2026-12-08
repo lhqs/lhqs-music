@@ -1,7 +1,41 @@
+import AppKit
+import CoreGraphics
+import ImageIO
+import UniformTypeIdentifiers
 import XCTest
 @testable import Core
 
 final class Stage3AudioEnhancementsTests: XCTestCase {
+    func testMediaRemoteArtworkHandlerSafeOffMainThread() async throws {
+        let tempDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("lhqs-art-remote-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+
+        let jpgURL = tempDir.appendingPathComponent("cover.jpg")
+        let colorSpace = CGColorSpaceCreateDeviceRGB()
+        let ctx = try XCTUnwrap(CGContext(
+            data: nil, width: 16, height: 16, bitsPerComponent: 8, bytesPerRow: 64,
+            space: colorSpace, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ))
+        let cgImg = try XCTUnwrap(ctx.makeImage())
+        let out = NSMutableData()
+        let dest = try XCTUnwrap(CGImageDestinationCreateWithData(out, UTType.jpeg.identifier as CFString, 1, nil))
+        CGImageDestinationAddImage(dest, cgImg, nil)
+        CGImageDestinationFinalize(dest)
+        try (out as Data).write(to: jpgURL)
+
+        let artwork = try XCTUnwrap(MediaRemoteController.makeArtwork(from: jpgURL))
+
+        let renderedOnBg = expectation(description: "Artwork rendered on background queue")
+        DispatchQueue.global(qos: .userInitiated).async {
+            let img = artwork.image(at: CGSize(width: 64, height: 64))
+            XCTAssertNotNil(img)
+            renderedOnBg.fulfill()
+        }
+        await fulfillment(of: [renderedOnBg], timeout: 2.0)
+    }
+
     func testReplayGainParserAndMultiplier() {
         XCTAssertEqual(ReplayGainParser.parseDecibels("-6.52 dB") ?? 0, -6.52, accuracy: 0.001)
         XCTAssertEqual(ReplayGainParser.parseDecibels("+2.0 dB") ?? 0, 2.0, accuracy: 0.001)

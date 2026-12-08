@@ -11,7 +11,9 @@ public final class MediaRemoteController {
     public init(coordinator: PlayerCoordinator, artworkCache: ArtworkCache) {
         self.coordinator = coordinator
         self.artworkCache = artworkCache
-        registerCommands()
+        self.commandTokens = Self.registerCommands(controller: coordinator, onHandled: { [weak self] in
+            self?.updateNowPlaying()
+        })
     }
 
     public func updateNowPlaying() {
@@ -36,8 +38,7 @@ public final class MediaRemoteController {
 
         if let hash = track.artworkHash {
             let url = artworkCache.thumbnailURL(for: hash)
-            if let image = NSImage(contentsOf: url) {
-                let artwork = MPMediaItemArtwork(boundsSize: image.size) { _ in image }
+            if let artwork = Self.makeArtwork(from: url) {
                 info[MPMediaItemPropertyArtwork] = artwork
             }
         }
@@ -53,66 +54,81 @@ public final class MediaRemoteController {
         }
     }
 
-    private func registerCommands() {
+    // Must be nonisolated: MPNowPlayingInfoCenter invokes requestHandler on its private background queue.
+    nonisolated public static func makeArtwork(from url: URL) -> MPMediaItemArtwork? {
+        guard let data = try? Data(contentsOf: url),
+              let image = NSImage(data: data) else {
+            return nil
+        }
+        return MPMediaItemArtwork(boundsSize: image.size) { _ in
+            NSImage(data: data) ?? NSImage()
+        }
+    }
+
+    // Must be nonisolated: MPRemoteCommandCenter invokes target blocks on a background queue.
+    nonisolated private static func registerCommands(
+        controller coordinator: PlayerCoordinator,
+        onHandled: @escaping @Sendable @MainActor () -> Void
+    ) -> [Any] {
         let center = MPRemoteCommandCenter.shared()
 
-        let playTarget = center.playCommand.addTarget { [weak self] _ in
-            Task { @MainActor [weak self] in
-                guard let coord = self?.coordinator else { return }
+        let playTarget = center.playCommand.addTarget { [weak coordinator] _ in
+            Task { @MainActor [weak coordinator] in
+                guard let coord = coordinator else { return }
                 if coord.playback.status == .paused {
                     coord.playback.resume()
                 } else if coord.playback.status == .stopped, let track = coord.queue.currentTrack {
                     coord.playback.play(track: track)
                 }
-                self?.updateNowPlaying()
+                onHandled()
             }
             return .success
         }
 
-        let pauseTarget = center.pauseCommand.addTarget { [weak self] _ in
-            Task { @MainActor [weak self] in
-                self?.coordinator?.playback.pause()
-                self?.updateNowPlaying()
+        let pauseTarget = center.pauseCommand.addTarget { [weak coordinator] _ in
+            Task { @MainActor [weak coordinator] in
+                coordinator?.playback.pause()
+                onHandled()
             }
             return .success
         }
 
-        let toggleTarget = center.togglePlayPauseCommand.addTarget { [weak self] _ in
-            Task { @MainActor [weak self] in
-                self?.coordinator?.playback.togglePlayPause()
-                self?.updateNowPlaying()
+        let toggleTarget = center.togglePlayPauseCommand.addTarget { [weak coordinator] _ in
+            Task { @MainActor [weak coordinator] in
+                coordinator?.playback.togglePlayPause()
+                onHandled()
             }
             return .success
         }
 
-        let nextTarget = center.nextTrackCommand.addTarget { [weak self] _ in
-            Task { @MainActor [weak self] in
-                self?.coordinator?.playNext()
-                self?.updateNowPlaying()
+        let nextTarget = center.nextTrackCommand.addTarget { [weak coordinator] _ in
+            Task { @MainActor [weak coordinator] in
+                coordinator?.playNext()
+                onHandled()
             }
             return .success
         }
 
-        let prevTarget = center.previousTrackCommand.addTarget { [weak self] _ in
-            Task { @MainActor [weak self] in
-                self?.coordinator?.playPrevious()
-                self?.updateNowPlaying()
+        let prevTarget = center.previousTrackCommand.addTarget { [weak coordinator] _ in
+            Task { @MainActor [weak coordinator] in
+                coordinator?.playPrevious()
+                onHandled()
             }
             return .success
         }
 
-        let seekTarget = center.changePlaybackPositionCommand.addTarget { [weak self] event in
+        let seekTarget = center.changePlaybackPositionCommand.addTarget { [weak coordinator] event in
             guard let posEvent = event as? MPChangePlaybackPositionCommandEvent else {
                 return .commandFailed
             }
             let targetSeconds = posEvent.positionTime
-            Task { @MainActor [weak self] in
-                self?.coordinator?.playback.seek(to: targetSeconds)
-                self?.updateNowPlaying()
+            Task { @MainActor [weak coordinator] in
+                coordinator?.playback.seek(to: targetSeconds)
+                onHandled()
             }
             return .success
         }
 
-        commandTokens = [playTarget, pauseTarget, toggleTarget, nextTarget, prevTarget, seekTarget]
+        return [playTarget, pauseTarget, toggleTarget, nextTarget, prevTarget, seekTarget]
     }
 }
