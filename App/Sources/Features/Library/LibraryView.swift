@@ -85,7 +85,71 @@ public struct LibraryView: View {
                             .monospacedDigit()
                             .foregroundStyle(.secondary)
                     }
-                    .width(64)
+                    .width(56)
+
+                    TableColumn("操作") { row in
+                        let isCurrent = coordinator.playback.currentTrack?.id == row.id
+                        let isPlaying = isCurrent && coordinator.playback.status == .playing
+                        HStack(spacing: 8) {
+                            Button {
+                                if isCurrent {
+                                    coordinator.playback.togglePlayPause()
+                                } else if let index = store.trackRows.firstIndex(where: { $0.id == row.id }) {
+                                    coordinator.playAll(store.trackRows, startingAt: index)
+                                }
+                            } label: {
+                                Image(systemName: isPlaying ? "pause.fill" : "play.fill")
+                                    .font(.caption)
+                                    .foregroundStyle(isCurrent ? Color.accentColor : .primary)
+                                    .frame(width: 22, height: 22)
+                                    .background(
+                                        Circle()
+                                            .fill(isCurrent ? Color.accentColor.opacity(0.14) : Color.primary.opacity(0.06))
+                                    )
+                            }
+                            .buttonStyle(.plain)
+                            .help(isPlaying ? "暂停" : "播放")
+
+                            Button {
+                                coordinator.enqueue(row)
+                            } label: {
+                                Image(systemName: "text.badge.plus")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                    .frame(width: 22, height: 22)
+                            }
+                            .buttonStyle(.plain)
+                            .help("添加到播放队列")
+
+                            Menu {
+                                if !store.playlists.isEmpty {
+                                    Menu("添加到播放列表") {
+                                        ForEach(store.playlists) { playlist in
+                                            Button(playlist.name) {
+                                                store.addTrack(row.id, toPlaylist: playlist.id)
+                                            }
+                                        }
+                                    }
+                                }
+                                Button("曲目详情 / 编辑标签与波形…") {
+                                    inspectingTrack = row
+                                }
+                                Button("在 Finder 中显示") {
+                                    revealInFinder(path: row.fullPath)
+                                }
+                            } label: {
+                                Image(systemName: "ellipsis")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                    .frame(width: 22, height: 22)
+                            }
+                            .menuStyle(.borderlessButton)
+                            .menuIndicator(.hidden)
+                            .frame(width: 22)
+                            .help("更多操作")
+                        }
+                    }
+                    .width(92)
                 }
                 .contextMenu(forSelectionType: TrackRow.ID.self) { ids in
                     if let firstId = ids.first,
@@ -187,7 +251,7 @@ public struct LibraryView: View {
             .disabled(store.trackRows.isEmpty)
         }
         .padding(.horizontal, 16)
-        .padding(.vertical, 10)
+        .padding(.vertical, 7)
         .background(.bar)
     }
 

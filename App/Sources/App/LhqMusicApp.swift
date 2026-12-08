@@ -55,7 +55,7 @@ struct LhqMusicApp: App {
                 AppShellView(store: libraryStore, coordinator: playerCoordinator)
             }
         }
-        .windowToolbarStyle(.unified(showsTitle: true))
+        .windowToolbarStyle(.unifiedCompact(showsTitle: true))
         .commands {
             if let coordinator = playerCoordinator {
                 CommandMenu("播放控制") {
@@ -111,18 +111,48 @@ struct LhqMusicApp: App {
 
 private struct MenuBarStatusLabel: View {
     @Bindable var playback: PlaybackController
+    @State private var lyrics: ParsedLyrics?
+    @State private var loadedTrackId: Int64?
 
     var body: some View {
+        let track = playback.currentTrack
+        let displayText: String? = {
+            if playback.status == .playing,
+               let lyrics,
+               lyrics.isSynced,
+               let idx = lyrics.activeLineIndex(at: playback.currentTime),
+               lyrics.lines.indices.contains(idx) {
+                let text = lyrics.lines[idx].text.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !text.isEmpty {
+                    return truncated(text, maxLength: 22)
+                }
+            }
+            if let title = track?.title, !title.isEmpty {
+                return truncated(title, maxLength: 16)
+            }
+            return nil
+        }()
+
         HStack(spacing: 4) {
             Image(systemName: playback.status == .playing ? "waveform" : "music.note")
-            if let title = playback.currentTrack?.title, !title.isEmpty {
-                Text(truncatedTitle(title))
+            if let displayText {
+                Text(displayText)
             }
+        }
+        .task(id: track?.id) {
+            guard let track else {
+                lyrics = nil
+                loadedTrackId = nil
+                return
+            }
+            if loadedTrackId == track.id { return }
+            loadedTrackId = track.id
+            lyrics = await LyricsLoader.loadLyrics(for: URL(fileURLWithPath: track.fullPath))
         }
     }
 
-    private func truncatedTitle(_ title: String) -> String {
-        if title.count <= 14 { return title }
-        return String(title.prefix(13)) + "…"
+    private func truncated(_ text: String, maxLength: Int) -> String {
+        if text.count <= maxLength { return text }
+        return String(text.prefix(maxLength - 1)) + "…"
     }
 }
