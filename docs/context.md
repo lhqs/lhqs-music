@@ -117,8 +117,14 @@
     - 升级 [PlayerDesignComponents.swift](../App/Sources/Features/Components/PlayerDesignComponents.swift) 的 `InteractiveSeekBar` 为固定容器 + GPU `.scaleEffect(x: progress)` 缩放（零 `.frame(width:)` AppKit AutoLayout 约束失效），并在 [AppShellView.swift](../App/Sources/Features/AppShellView.swift)、[PlayerBarView.swift](../App/Sources/Features/PlayerBar/PlayerBarView.swift) 与 [MenuBarPlayerView.swift](../App/Sources/Features/PlayerBar/MenuBarPlayerView.swift) 接入 `isObscured` 遮挡跳过（沉浸播放时暂停底层底栏进度订阅）与 `uiProgressTime`。
     - 将周期进度/音量状态持久化移至 [PlayerCoordinator.swift](../App/Sources/Core/Audio/PlayerCoordinator.swift) 后台串行队列（带版本号防乱序）。实测前台稳态 CPU 从 `22.5%` 压降至个位数、窗口遮挡后台播放降至 `~1.8%`、峰值内存从 `1.3 GB` 显著回落、黑胶主线程采样归零。
   - 全量功能单测 `26/26` 通过，Release 基准测试 `2/2` 通过，`dist/lhqs-music.app` 已重新打包签名。
+- **已完成（启动骨架屏与快速调试运行优化）**：
+  - **启动与列表加载骨架屏**：
+    - 在 [LibraryStore.swift](../App/Sources/Features/Settings/LibraryStore.swift) 新增 `isInitialLoading` 与 `isSecondaryLoading` 状态标记，精准区分首次异步加载与真实空库状态（异常退出时同步复位避免卡死在骨架屏）。
+    - 新增 [SkeletonViews.swift](../App/Sources/Features/Components/SkeletonViews.swift)：提供容器级单次 GPU 透明度呼吸动画（`SkeletonContainer`，尊重系统 `accessibilityReduceMotion`）及匹配各视图布局的骨架组件（`TrackTableSkeletonView`、`AlbumsGridSkeletonView`、`SplitListSkeletonView`、`TrackListSkeletonView`、`IssuesTableSkeletonView`）。
+    - 接入 [LibraryView.swift](../App/Sources/Features/Library/LibraryView.swift)、[AlbumsView.swift](../App/Sources/Features/Library/AlbumsView.swift)、[ArtistsView.swift](../App/Sources/Features/Library/ArtistsView.swift)、[FoldersView.swift](../App/Sources/Features/Library/FoldersView.swift)、[PlaylistsView.swift](../App/Sources/Features/Library/PlaylistsView.swift)、[RecentPlaysView.swift](../App/Sources/Features/Library/RecentPlaysView.swift) 与 [IssuesView.swift](../App/Sources/Features/Library/IssuesView.swift)，并在艺术家/文件夹视图加载完成后自动选中首项。
+  - **本地运行脚本提速**：升级 [package-app.sh](../scripts/package-app.sh) 支持 `BUILD_CONFIG`（默认 `release`），并将 [Makefile](../Makefile) 的 `make run` 切换为快速 Debug 增量打包运行（实测从 4–6 分钟 Release 全量重编降至 `14.46s`），新增 `make run-release` 保留 Release 打包运行；`make test` 26/26 全部通过。
 - **工程化与可执行产物**：
-  - [Makefile](../Makefile)：提供 `build`、`test`、`perf`、`icon`、`app`、`dmg`、`run`、`spike`、`clean` 一键命令。
+  - [Makefile](../Makefile)：提供 `build`、`test`、`perf`、`icon`、`app`、`dmg`、`run`、`run-release`、`spike`、`clean` 一键命令。
   - [App/Resources/AppIcon.icns](../App/Resources/AppIcon.icns)（由 [scripts/generate-icon.swift](../scripts/generate-icon.swift) 生成）。
   - [dist/lhqs-music.app](../dist/lhqs-music.app)（含图标与签名，可双击运行）与 [dist/lhqs-music.dmg](../dist/lhqs-music.dmg)（由 [scripts/package-dmg.sh](../scripts/package-dmg.sh) 生成）。
 
