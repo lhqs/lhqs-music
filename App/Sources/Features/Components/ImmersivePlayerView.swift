@@ -376,27 +376,26 @@ public struct ImmersiveNowPlayingView: View {
         return VStack(spacing: 18) {
             Spacer(minLength: 0)
 
-            ZStack(alignment: .topTrailing) {
-                ZStack {
-                    // Static shadow outside the spinning layer so CoreAnimation never re-rasterizes it
-                    Circle()
-                        .fill(Color.black.opacity(0.45))
-                        .frame(width: discSize - 4, height: discSize - 4)
-                        .shadow(color: .black.opacity(0.6), radius: 32, y: 16)
+            ZStack {
+                // Static shadow outside the spinning layer so CoreAnimation never re-rasterizes it
+                Circle()
+                    .fill(Color.black.opacity(0.45))
+                    .frame(width: discSize - 4, height: discSize - 4)
+                    .shadow(color: .black.opacity(0.6), radius: 32, y: 16)
 
-                    // Pure GPU CABasicAnimation rotation: 0.0% app CPU, 0 Main Thread wakeups!
-                    SpinningVinylDiscView(
-                        artworkHash: track?.artworkHash,
-                        artworkCache: artworkCache,
-                        discSize: discSize,
-                        accentColor: style.accentFill,
-                        isSpinning: isAnimating
-                    )
-                    .frame(width: discSize, height: discSize)
-                }
-
+                // Pure GPU CABasicAnimation rotation: 0.0% app CPU, 0 Main Thread wakeups!
+                SpinningVinylDiscView(
+                    artworkHash: track?.artworkHash,
+                    artworkCache: artworkCache,
+                    discSize: discSize,
+                    accentColor: style.accentFill,
+                    isSpinning: isAnimating
+                )
+                .frame(width: discSize, height: discSize)
+            }
+            .overlay(alignment: .topTrailing) {
                 TonearmView(isPlaying: isPlaying, accent: style.accentFill)
-                    .offset(x: 28, y: -10)
+                    .frame(width: discSize * 0.25, height: discSize * 0.5)
             }
             .frame(width: discSize + 64, height: discSize)
 
@@ -1111,50 +1110,55 @@ private struct TonearmView: View {
     let isPlaying: Bool
     let accent: Color
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private let pivotAnchor = UnitPoint(x: 0.8, y: 0.15)
+
     var body: some View {
         Canvas { ctx, size in
-            let pivot = CGPoint(x: size.width * 0.5, y: 18)
-            let elbow = CGPoint(x: pivot.x - 16, y: 112)
-            let tip = CGPoint(x: elbow.x - 18, y: 142)
+            // Draw in an 85 × 170 viewport relative to the pivot on a 340 pt record.
+            ctx.translateBy(x: size.width * pivotAnchor.x, y: size.height * pivotAnchor.y)
+            ctx.scaleBy(x: size.width / 85, y: size.height / 170)
+            let elbow = CGPoint(x: -12, y: 83)
+            let tip = CGPoint(x: -27, y: 110)
 
-            // Shadow arm
             var armPath = Path()
-            armPath.move(to: pivot)
+            armPath.move(to: .zero)
             armPath.addLine(to: elbow)
             armPath.addLine(to: tip)
             ctx.stroke(
                 armPath,
                 with: .linearGradient(
-                    Gradient(colors: [Color(white: 0.88), Color(white: 0.56)]),
-                    startPoint: pivot,
+                    Gradient(colors: [Color(white: 0.92), Color(white: 0.58)]),
+                    startPoint: .zero,
                     endPoint: tip
                 ),
                 style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round)
             )
 
-            // Headshell / cartridge firmly attached to tip
+            // Align the cartridge with the last section of the arm.
             let angle = atan2(tip.y - elbow.y, tip.x - elbow.x)
             ctx.drawLayer { layer in
                 layer.translateBy(x: tip.x, y: tip.y)
                 layer.rotate(by: .radians(angle - .pi / 2))
-                let headRect = CGRect(x: -6, y: -4, width: 12, height: 22)
-                layer.fill(
-                    Path(roundedRect: headRect, cornerRadius: 3),
-                    with: .color(accent)
-                )
+                let shell = Path(roundedRect: CGRect(x: -6, y: -4, width: 12, height: 22), cornerRadius: 3)
+                layer.fill(shell, with: .color(accent))
+                layer.stroke(shell, with: .color(.white.opacity(0.4)), lineWidth: 0.8)
+                let collar = Path(roundedRect: CGRect(x: -4, y: -8, width: 8, height: 5), cornerRadius: 1)
+                layer.fill(collar, with: .color(Color(white: 0.32)))
             }
 
-            // Pivot housing
-            let pivotRect = CGRect(x: pivot.x - 14, y: pivot.y - 14, width: 28, height: 28)
-            ctx.fill(Path(ellipseIn: pivotRect), with: .color(Color(white: 0.24)))
-            ctx.stroke(Path(ellipseIn: pivotRect), with: .color(.white.opacity(0.35)), lineWidth: 1.2)
-            let innerRect = CGRect(x: pivot.x - 5, y: pivot.y - 5, width: 10, height: 10)
-            ctx.fill(Path(ellipseIn: innerRect), with: .color(Color(white: 0.72)))
+            let housing = Path(ellipseIn: CGRect(x: -14, y: -14, width: 28, height: 28))
+            ctx.fill(housing, with: .color(Color(white: 0.24)))
+            ctx.stroke(housing, with: .color(.white.opacity(0.35)), lineWidth: 1.2)
+            let hub = Path(ellipseIn: CGRect(x: -5, y: -5, width: 10, height: 10))
+            ctx.fill(hub, with: .color(Color(white: 0.72)))
         }
-        .frame(width: 90, height: 180)
-        .shadow(color: .black.opacity(0.45), radius: 8, y: 4)
-        .rotationEffect(.degrees(isPlaying ? 12 : -14), anchor: UnitPoint(x: 0.5, y: 0.1))
-        .animation(.spring(response: 0.65, dampingFraction: 0.78), value: isPlaying)
+        .shadow(color: .black.opacity(0.45), radius: 6, y: 3)
+        .rotationEffect(.degrees(isPlaying ? 0 : -32), anchor: pivotAnchor)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.45), value: isPlaying)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }
 
